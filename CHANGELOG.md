@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.8.0] - 2026-11-30
+
+### Nouveautés
+- **tauro** : mires techniques en tete de session et aux bascules de blanc
+
 ## [2.7.1] - 2026-11-27
 
 ### Corrections
