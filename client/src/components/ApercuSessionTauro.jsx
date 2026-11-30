@@ -5,7 +5,7 @@ import { API_BASE } from "../utils/api";
 import {
   TAILLE_DEFAUT,
   blocageCourt,
-  dansOrdreImpression,
+  lignesSession,
   erreurTaille,
   listeDossiers,
   regrouperParMotif,
@@ -235,16 +235,13 @@ function ApercuSessionTauro({
                     </span>
                     <span>
                       <b>{s.ex} ex.</b> · {pluriel(nbPdf(s), "PDF")}
-                      {nbTeinteMasse(s) > 0 && ` + ${nbTeinteMasse(s)} teinte${nbTeinteMasse(s) > 1 ? "s" : ""} masse`} · n°{" "}
+                      {nbTeinteMasse(s) > 0 && ` + ${nbTeinteMasse(s)} teinte${nbTeinteMasse(s) > 1 ? "s" : ""} masse`}
+                      {s.mires?.length > 0 && ` + ${pluriel(s.mires.length, "mire")}`} · n°{" "}
                       {n3(s.depart)} → {n3(s.dernier)}
                     </span>
                   </div>
                   <div className="apercu-tauro-detail">{resumeFormats(s.jobs ?? [])}</div>
-                  <NomsPdf
-                    noms={dansOrdreImpression(s.jobs ?? []).map((j) =>
-                      j.teinteMasse ? `${j.nom} (teinte masse, sans PDF)` : j.nom,
-                    )}
-                  />
+                  <NomsPdf noms={lignesSession(s)} />
                 </div>
               ))}
               {!enSession && horsSession.length > 0 && (

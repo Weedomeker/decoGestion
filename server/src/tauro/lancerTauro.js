@@ -8,6 +8,18 @@ const { performance } = require("perf_hooks");
 const { formatDureeMs } = require("../utils/duree");
 const fileDepot = require("./fileDepot");
 const { deposerDepuisAttente } = require("./depotTauro");
+const { configMires } = require("./mires/config");
+
+// Envoi des mires (plan.mires) au FEndMgr : modules chargés à la demande (journal Mongo).
+function envoyeurMires(deps, logger) {
+  if (deps.envoyerMires) return deps.envoyerMires;
+  return (mires, { config }) => {
+    const { envoyerMiresSession } = require("./mires/lancementMires");
+    const { envoyerMire } = require("./mires/envoiMire");
+    const { inscrire, dejaInscrit } = require("./journalTauro");
+    return envoyerMiresSession(mires, { config, logger, envoyerMire, inscrire, dejaInscrit });
+  };
+}
 
 const FINITIONS = ["MAT", "BRI"];
 
@@ -94,6 +106,9 @@ async function lancerTauro(req, res, deps) {
   let file = null;
   let erreur;
 
+  // Mires techniques en tête de session et aux bascules de blanc (config `miresTauro`), comme l'aperçu
+  const mires = configMires(state);
+
   try {
     const jobs = queueControl.selectJobs(state.jobs.jobs, req.body.ids);
     if (jobs.length === 0) return res.status(400).json({ error: "Aucun job à lancer" });
@@ -105,6 +120,7 @@ async function lancerTauro(req, res, deps) {
         finition: tauro.finition,
         relancer: tauro.relancer || [],
         taille: tauro.taille,
+        mires: !!mires,
       });
     } catch (error) {
       if (/Mode de lancement invalide/.test(error.message)) return res.status(400).json({ error: error.message });
@@ -155,6 +171,16 @@ async function lancerTauro(req, res, deps) {
     progression.demarrer(aLancer, { concurrence: deps.getConcurrency, ordreFige: true });
     broadcastWS({ type: "start", startTime });
 
+    // Mires : envoyées au FEndMgr pendant que les jobs tournent (elles ne passent pas par Asanti) ;
+    // la liste Tauro est triée par nom, l'ordre d'arrivée importe peu. Un échec n'arrête pas les jobs.
+    const envoiMires =
+      mires && plan.mires?.length
+        ? envoyeurMires(deps, logger)(plan.mires, { config: mires }).catch((error) => ({
+            envoyees: [],
+            echecs: plan.mires.map((m) => ({ nom: m.nomTauro, erreur: error.message })),
+          }))
+        : null;
+
     const { failed, cancelled } = await queueControl.enqueueRun(
       aLancer,
       { sortFolder: req.body.sortFolder, ip: req.ip },
@@ -177,6 +203,12 @@ async function lancerTauro(req, res, deps) {
       }
       // Dossier du jour jamais supprimé : sur le partage, un dossier supprimé qu'un autre poste garde
       // ouvert reste « en suppression » et refuse tout accès (EPERM au mkdir de la session suivante).
+    }
+
+    if (envoiMires) {
+      const bilanMires = await envoiMires;
+      for (const e of bilanMires.echecs || []) progression.avertir(`Mire ${e.nom} non envoyée : ${e.erreur}`);
+      if (bilanMires.envoyees?.length) logger.info(`Mires envoyées à la Tauro : ${bilanMires.envoyees.join(", ")}`);
     }
 
     const traitees = state.jobs.completed.map(({ cmd, cmd2 }) => (cmd2 > 0 ? `${cmd}+${cmd2}` : cmd));

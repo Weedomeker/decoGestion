@@ -326,3 +326,52 @@ describe("tauro/planTauro — calculerPlan (journal du jour)", () => {
     assert.equal(plan.sessions[0].depart, 4);
   });
 });
+
+describe("tauro/planTauro : mires techniques", () => {
+  let n = 0;
+  const dg = (o = {}) => ({
+    _id: `m${++n}`, client: "LM", ville: "Paris", cmd: 171000 + n, sousDossier: "00",
+    visuel: "ONYX 150x210 DROIT 94963991 MAT.pdf", visuPath: "C:/v/x.pdf", format_visu: "150x210",
+    format_Plaque: "Deco_Std_151x260", ex: 1, ...o,
+  });
+  const jobs = () => [
+    ...Array.from({ length: 40 }, () => dg()),
+    ...Array.from({ length: 10 }, () => dg({ prodBlanc: true, visuel: "BETON 150x210+BLANC 94963991 MAT.pdf" })),
+  ];
+
+  it("sans l'option : ni mires dans les sessions ni dans le plan", () => {
+    const plan = construirePlan(jobs(), [], { date: "2026-11-30" });
+    assert.deepEqual(plan.mires, []);
+    assert.deepEqual(plan.sessions[0].mires, []);
+  });
+
+  it("avec l'option : mires listées par session et pour le lancement, hors comptage d'ex. et hors aLancer", () => {
+    const plan = construirePlan(jobs(), [], { date: "2026-11-30", mires: true });
+    const s = plan.sessions[0];
+    assert.equal(s.ex, 50);
+    assert.deepEqual(s.mires.map((m) => [m.ordre, m.nom, m.type]), [
+      [1, "001_S3011A_MIRE_MaxInk", "MaxInk"],
+      [42, "042_S3011A_MIRE_NozzleCheckWhite", "NozzleCheckWhite"],
+    ]);
+    assert.equal(s.dernier, 52);
+    assert.deepEqual(
+      plan.mires.map((m) => [m.nomTauro, m.type, m.sessionTauro, m.ordreTauro, m.cle]),
+      [
+        ["001_S3011A_MIRE_MaxInk", "MaxInk", "S3011A", 1, "mire:001_S3011A_MIRE_MaxInk"],
+        ["042_S3011A_MIRE_NozzleCheckWhite", "NozzleCheckWhite", "S3011A", 42, "mire:042_S3011A_MIRE_NozzleCheckWhite"],
+      ],
+    );
+    assert.equal(plan.aLancer.length, 50);
+    assert.ok(!plan.aLancer.some((j) => /MIRE/.test(j.nomTauro)));
+  });
+
+  it("empreinte : change quand les mires sont activées", () => {
+    const j = jobs();
+    assert.notEqual(construirePlan(j, [], { date: "2026-11-30" }).empreinte, construirePlan(j, [], { date: "2026-11-30", mires: true }).empreinte);
+  });
+
+  it("hors session : aucune mire", () => {
+    const plan = construirePlan(jobs(), [], { date: "2026-11-30", mode: "hors-session", mires: true });
+    assert.deepEqual(plan.mires, []);
+  });
+});

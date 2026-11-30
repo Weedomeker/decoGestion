@@ -1,0 +1,21 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<printjobparams>
+  <taskparams task="1bcc1fd0-113c-42d7-885f-2b5a6bcb425c">
+    <param>
+      <name>customssmove</name>
+      <data>0</data>
+    </param>
+    <param>
+      <name>PrintSpeed</name>
+      <data>400000</data>
+    </param>
+	<param>
+      <name>DisableColorsplit</name>
+      <data>true</data>
+    </param>
+    <param>
+      <name>PecConfig</name>
+      <data>PecConfig.xml</data>
+    </param>
+  </taskparams>
+</printjobparams>

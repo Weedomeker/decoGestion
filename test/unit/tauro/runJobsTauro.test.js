@@ -136,6 +136,7 @@ describe("run_jobs en mode Tauro (lancerTauro)", () => {
       finition: "MAT",
       relancer: [],
       taille: undefined,
+      mires: false,
     });
   });
 
@@ -279,6 +280,48 @@ describe("run_jobs en mode Tauro (lancerTauro)", () => {
     await lancerTauro(req(), fauxRes(), deps);
     const bilan = deps.logger.info.args.map((a) => a[0]).find((l) => l.startsWith("Traitement terminé"));
     assert.match(bilan, /Sessions S1711A \(001–033\), S1711B \(034–068\)/);
+  });
+
+  describe("mires techniques", () => {
+    const MIRES = [
+      { type: "MaxInk", nomTauro: "001_S1711A_MIRE_MaxInk", sessionTauro: "S1711A", ordreTauro: 1, cle: "mire:001_S1711A_MIRE_MaxInk" },
+    ];
+    const CONFIG = {
+      fendmgr: "192.168.1.160:8891", retour: "http://192.168.1.50:9000",
+      MaxInk: "\\T\MaxInk", NozzleCheckWhite: "\\T\NozzleCheckWhite_RtR",
+    };
+
+    it("config miresTauro renseignée : plan demandé avec mires ; mires envoyées en plus des jobs", async () => {
+      state.miresTauro = CONFIG;
+      deps.calculerPlan = sinon.stub().resolves({ ...(await deps.calculerPlan()), mires: MIRES });
+      deps.envoyerMires = sinon.stub().resolves({ envoyees: ["001_S1711A_MIRE_MaxInk"], ignorees: [], simulees: [], echecs: [] });
+      const res = fauxRes();
+      await lancerTauro(req(), res, deps);
+      assert.equal(res.statut, 200);
+      assert.equal(deps.calculerPlan.firstCall.args[1].mires, true);
+      assert.equal(deps.envoyerMires.callCount, 1);
+      assert.deepEqual(deps.envoyerMires.firstCall.args[0], MIRES);
+      assert.equal(deps.envoyerMires.firstCall.args[1].config.fendmgr, CONFIG.fendmgr);
+      assert.equal(deps.queueControl.enqueueRun.callCount, 1);
+      assert.equal(deps.progression.avertir.called, false);
+    });
+
+    it("mire non envoyée : avertissement dans la File, les jobs partent quand même", async () => {
+      state.miresTauro = CONFIG;
+      deps.calculerPlan = sinon.stub().resolves({ ...(await deps.calculerPlan()), mires: MIRES });
+      deps.envoyerMires = sinon.stub().resolves({ envoyees: [], ignorees: [], simulees: [], echecs: [{ nom: "001_S1711A_MIRE_MaxInk", erreur: "FEndMgr injoignable" }] });
+      const res = fauxRes();
+      await lancerTauro(req(), res, deps);
+      assert.equal(res.statut, 200);
+      assert.equal(deps.queueControl.enqueueRun.callCount, 1);
+      assert.match(deps.progression.avertir.firstCall.args[0], /Mire 001_S1711A_MIRE_MaxInk non envoyée/);
+    });
+
+    it("sans config ou sans mire dans le plan : rien n'est envoyé", async () => {
+      deps.envoyerMires = sinon.stub().resolves({ envoyees: [], ignorees: [], simulees: [], echecs: [] });
+      await lancerTauro(req(), fauxRes(), deps);
+      assert.equal(deps.envoyerMires.called, false);
+    });
   });
 });
 

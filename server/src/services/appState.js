@@ -46,6 +46,8 @@ const state = {
     serverRoot,
     projectRoot,
   },
+  // config.json `miresTauro` : mires techniques des sessions Tauro (null = désactivées, tauro/mires/config.js)
+  miresTauro: null,
   process: {
     fileName: "",
     fileName2: "",

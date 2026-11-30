@@ -1,6 +1,9 @@
 /*
   Copie de « session Tauro Asanti/regles-tauro.js » (garder les deux versions alignées).
   Écart decoGestion : job() reprend l.cle telle quelle quand elle est fournie (ex. « id:42 »).
+  Mires techniques (option mires, présente dans les deux versions depuis le 30/11/2026) : en tête de
+  session la mire du premier job imprimé, puis une à chaque bascule de blanc, chacune avec son n°
+  (« 005_S3011A_MIRE_NozzleCheckWhite ») ; job.sansPdf (teinte masse) ne compte pas.
 
   regles-tauro.js
   Règles de nommage et d'ordre de production des jobs Tauro H3300 / Asanti
@@ -103,8 +106,14 @@ function job(l, code) {
     finTxt,
     ex: exOk ? ex : 0,
     ordre: 0,
+    sansPdf: !!l.sansPdf,                                                                  // teinte masse : rien d'imprimé
   };
 }
+
+/** Mires techniques Agfa (dossier Diagnostics de la Tauro) : avant un job avec blanc, NozzleCheckWhite ;
+ *  avant un job sans blanc, MaxInk. */
+const MIRE_BLANC = "NozzleCheckWhite", MIRE_SANS_BLANC = "MaxInk";
+const nomMire = (ordre, code, type) => `${String(ordre).padStart(3, "0")}_${code}_MIRE_${type}`;
 
 const cmp = (a, b) => String(a).localeCompare(String(b), "fr", { sensitivity: "base" });
 function dimensions(fmt) {
@@ -125,9 +134,12 @@ function dimensions(fmt) {
  *     les commandes en fin de groupe sont triées en miroir (n° de commande décroissant) : la jonction
  *     se lit … 169576 169385 169382 169034 | 169034 169382 169385 169576 … ;
  *  5. puis n° de commande (croissant, décroissant en fin de groupe), puis nom.
+ * Mires (o.mires = tableau à remplir, o.code = code de session) : en tête, la mire du premier job imprimé,
+ * puis une à chaque bascule de blanc ; chacune prend son n° d'ordre (les jobs suivants sont décalés).
+ * Un job sans PDF (teinte masse) ne compte pas : il n'est pas imprimé.
  * Renvoie le dernier n° attribué.
  */
-function ordonner(jobs, depart = 1) {
+function ordonner(jobs, depart = 1, o = {}) {
   const formats = [...new Set(jobs.map((j) => j.format))].sort((a, b) => {
     const x = dimensions(a), y = dimensions(b);
     return y[0] - x[0] || y[1] - x[1] || y[2] - x[2] || cmp(a, b);
@@ -150,11 +162,20 @@ function ordonner(jobs, depart = 1) {
     (a.fin === "BRI") - (b.fin === "BRI") || rang(a) - rang(b) ||
     (rang(a) > 0 ? -1 : 1) * cmp(a.cmd, b.cmd) || cmp(a.job, b.job);
   let ordre = depart - 1, etat = "S";                                     // le premier format commence Sans blanc
+  let encre = null;                                                       // blanc du dernier job imprimé (mires)
   for (const f of formats) {
     const avec = jobs.filter((j) => j.format === f && j.blanc === "W").sort(triGroupe);
     const sans = jobs.filter((j) => j.format === f && j.blanc !== "W").sort(triGroupe);
     const seq = etat === "W" ? [...avec, ...sans] : [...sans, ...avec];
-    for (const j of seq) j.ordre = ++ordre;
+    for (const j of seq) {
+      if (Array.isArray(o.mires) && !j.sansPdf && j.blanc !== encre) {
+        const type = j.blanc === "W" ? MIRE_BLANC : MIRE_SANS_BLANC;
+        ++ordre;
+        o.mires.push({ type, blanc: j.blanc, ordre, job: nomMire(ordre, o.code || "", type) });
+        encre = j.blanc;
+      }
+      j.ordre = ++ordre;
+    }
     if (seq.length) etat = seq[seq.length - 1].blanc === "W" ? "W" : "S"; // on reste sur l'état qui précède
   }
   // N° d'ordre en tête : un tri alphabétique des noms (RIP) = ordre de production
@@ -162,8 +183,9 @@ function ordonner(jobs, depart = 1) {
   return ordre;
 }
 
-/** Lignes de commandes -> jobs nommés et ordonnés. options = { code, depart } */
-function construireSession(lignes, { code, depart = 1 }) {
+/** Lignes de commandes -> jobs nommés et ordonnés. options = { code, depart, mires (booléen) } ;
+ *  renvoie aussi les mires de la session ({ type, blanc, ordre, job }, vide sans l'option). */
+function construireSession(lignes, { code, depart = 1, mires: avecMires = false }) {
   const jobs = lignes.map((l) => job(l, code));
   // Doublon de nom : le 2e reçoit -2, le 3e -3… AVANT le nombre d'ex., qui reste le dernier élément
   // (VISUEL_4 -> VISUEL-2_4 ; un « _2 » final serait lu par Asanti comme 2 ex.)
@@ -173,8 +195,9 @@ function construireSession(lignes, { code, depart = 1 }) {
     vus.set(j.job, n);
     if (n > 1) j.job = j.job.replace(/(_\d+)?$/, (fin) => `-${n}${fin}`);
   }
-  const dernier = ordonner(jobs, depart);
-  return { jobs, depart, dernier };
+  const mires = [];
+  const dernier = ordonner(jobs, depart, avecMires ? { mires, code } : {});
+  return { jobs, depart, dernier, mires };
 }
 
 // ---------- Découpage en sessions (taille des racks) ----------
@@ -268,7 +291,7 @@ function remplir(unites, { cible, min, max }, { tout = false, exact = false } = 
  *   ignores : de l'autre finition.
  */
 // exMinBrillant : minimum d'une session Brillant, réglable dans l'aperçu decoGestion (défaut EX_MIN_BRILLANT)
-function decouperSessions(lignes, { date, lettre = "A", depart = 1, exSession = EX_SESSION, bornes = null, finition = "MAT", exMinBrillant = EX_MIN_BRILLANT }) {
+function decouperSessions(lignes, { date, lettre = "A", depart = 1, exSession = EX_SESSION, bornes = null, finition = "MAT", exMinBrillant = EX_MIN_BRILLANT, mires = false }) {
   const b = bornes || bornesSession(exSession);
   const fin = String(finition).toUpperCase();
   if (fin !== "MAT" && fin !== "BRI") throw new Error(`Finition de lancement invalide : ${finition} (MAT ou BRI)`);
@@ -308,9 +331,9 @@ function decouperSessions(lignes, { date, lettre = "A", depart = 1, exSession = 
       if (l > "Z") throw new Error("Plus de 26 sessions dans la journée (lettres A à Z)");
       const code = codeSession(date, l);
       const lignesS = p.unites.flatMap((u) => u.items).sort((x, y) => x.i - y.i).map((x) => x.l);
-      const r = construireSession(lignesS, { code, depart: n });
+      const r = construireSession(lignesS, { code, depart: n, mires });
       for (const j of r.jobs) j.session = code;
-      sessions.push({ code, lettre: l, fin, ex: p.ex, lignes: lignesS, jobs: r.jobs, depart: n, dernier: r.dernier });
+      sessions.push({ code, lettre: l, fin, ex: p.ex, lignes: lignesS, jobs: r.jobs, mires: r.mires, depart: n, dernier: r.dernier });
       n = r.dernier + 1;
     }
   }
@@ -323,6 +346,6 @@ function decouperSessions(lignes, { date, lettre = "A", depart = 1, exSession = 
 const nomSansSession = (nom) => String(nom).replace(/^\d{3}_S\d{4}[A-Z]_/, "").replace(/^_/, "").replace(/_\d+$/, "");
 
 module.exports = {
-  HOT_FOLDERS, HOT_FOLDER_BLANC, EX_SESSION, EX_MIN_BRILLANT, visuel, infoSession, codeSession, cleLigne, job, ordonner, construireSession,
+  HOT_FOLDERS, HOT_FOLDER_BLANC, EX_SESSION, EX_MIN_BRILLANT, MIRE_BLANC, MIRE_SANS_BLANC, visuel, infoSession, codeSession, cleLigne, job, ordonner, construireSession,
   bornesSession, remplir, decouperSessions, nomSansSession,
 };

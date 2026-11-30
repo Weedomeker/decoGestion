@@ -7,6 +7,7 @@ const {
   resumeFormats,
   erreurTaille,
   TAILLE_DEFAUT,
+  lignesSession,
 } = require("../../client/src/utils/apercuTauro.js");
 
 describe("aperçu sessions Tauro : textes courts", () => {
@@ -95,5 +96,21 @@ describe("aperçu sessions Tauro : textes courts", () => {
     ];
     assert.equal(resumeFormats(jobs), "151x260 → 126x260 → 101x215 · 2 avec blanc");
     assert.equal(resumeFormats([{ format: "126x260", blanc: "N" }]), "126x260 · sans blanc");
+  });
+
+  it("lignesSession : jobs et mires dans l'ordre d'impression, mires et teintes masse signalées", () => {
+    const s = {
+      jobs: [
+        { nom: "003_S3011A_151x260_W_MAT_1_A_5", blanc: "W" },
+        { nom: "002_S3011A_151x260_MAT_2_B_5", teinteMasse: true },
+      ],
+      mires: [{ ordre: 1, nom: "001_S3011A_MIRE_MaxInk", type: "MaxInk" }],
+    };
+    assert.deepEqual(lignesSession(s), [
+      "001_S3011A_MIRE_MaxInk (mire, envoyée directement à la Tauro)",
+      "002_S3011A_151x260_MAT_2_B_5 (teinte masse, sans PDF)",
+      "003_S3011A_151x260_W_MAT_1_A_5",
+    ]);
+    assert.deepEqual(lignesSession({ jobs: [{ nom: "001_X" }] }), ["001_X"]);
   });
 });

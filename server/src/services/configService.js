@@ -32,6 +32,9 @@ async function linkFolders(pathUpdate) {
   for (const [cle, chemin] of Object.entries(CHEMINS_DIRECTS)) {
     state.paths[chemin] = typeof config[cle] === "string" ? config[cle].trim() : "";
   }
+  // Mires techniques des sessions Tauro (tauro/mires/config.js) : objet lu tel quel, pas un dossier à lier.
+  const mires = config.miresTauro;
+  state.miresTauro = mires && typeof mires === "object" && !Array.isArray(mires) ? mires : null;
 
   const success = [];
   const failed = [];

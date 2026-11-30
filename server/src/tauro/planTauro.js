@@ -54,12 +54,15 @@ function construirePlan(jobs, journal, o = {}) {
   }));
 
   const tailles = tailleSessions(o.taille);
+  // Mires techniques (o.mires : config `miresTauro` renseignée) : en tête de session et aux bascules de blanc
+  const avecMires = !!o.mires && mode === "session";
   const prep = lancement.preparerLancement(lignes, {
     date,
     journal,
     mode,
     finition,
     relancer,
+    mires: avecMires,
     ...(finition === "BRI" ? tailles.bri : tailles.mat),
   });
   const alertes = [...prep.alertes];
@@ -84,13 +87,16 @@ function construirePlan(jobs, journal, o = {}) {
 
   const sessions = [];
   const deSession = [];
+  const mires = [];
   for (const s of prep.sessions) {
+    const miresSession = s.mires || [];
     sessions.push({
       code: s.code,
       fin: s.fin,
       ex: s.ex,
       depart: s.depart,
       dernier: s.dernier,
+      mires: miresSession.map((m) => ({ ordre: m.ordre, nom: m.job, type: m.type, blanc: m.blanc })),
       jobs: s.jobs.map((j, k) => ({
         id: idDe(s.lignes[k]),
         nom: j.job,
@@ -105,6 +111,10 @@ function construirePlan(jobs, journal, o = {}) {
     s.jobs.forEach((j, k) =>
       deSession.push(copie(s.lignes[k], j, { nomTauro: j.job, sessionTauro: s.code, ordreTauro: j.ordre })),
     );
+    // Mire = envoi au FEndMgr de la Tauro, pas un job de la file : ni PDF, ni étiquette, ni Deco, hors ex.
+    for (const m of miresSession) {
+      mires.push({ type: m.type, blanc: m.blanc, nomTauro: m.job, sessionTauro: s.code, ordreTauro: m.ordre, cle: `mire:${m.job}` });
+    }
   }
   deSession.sort((a, b) => a.ordreTauro - b.ordreTauro);
 
@@ -144,6 +154,7 @@ function construirePlan(jobs, journal, o = {}) {
         tailles.taille,
         [...relancer].sort(),
         aLancer.map((j) => [j._id, j.nomTauro || j.nomOrigine || "", j.ex]),
+        mires.map((m) => m.nomTauro),
       ]),
     )
     .digest("hex");
@@ -161,6 +172,7 @@ function construirePlan(jobs, journal, o = {}) {
     alertes: [...new Set(alertes)],
     sansPdf,
     aLancer,
+    mires,
     empreinte,
   };
 }

@@ -1,0 +1,45 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- Tauro H3300 03/02/2021 1.0  -->
+<PrintJob PrintJobVer="-1" QEntryId="ef807bbe-682f-4271-81b4-6acefbb844b7" Id="1eccdfbb-90e9-4fb3-8ec0-c22cce591179" SequenceNumber="1" Name="MaxInk" Date="10/13/2014 15:45:12" OrderNumber="1" Company="" Remarks="" DueDate="10/13/2014 15:45:12" OperatorName="">
+  <Substrate Id="3cc80db4-2d65-4b16-969b-76fb1048c6bd" Name="Mag200" Type="Multi Art Gloss 200g" Thickness="150" IsRollMedia="false" />
+  <Layouts>
+    <Layout Id="5b4475c5-bc4f-4ea1-a037-a6c1f9cedd7c" Name="MaxInkSmall_MainLayout" NumberOfCopies="1" Thumbnail="D:\Data\Jobs\Diagnostics\MaxInk\NozzleCheck1p19pr4p_PB01.png" LastPrintDate="10/13/2014 15:45:12" State="READY" FEndLocked="false" DevLocked="true" AsantiClientId="" AlignmentPinConfig="0011000001000000" AlignmentPinConfigName="Mag200_Landscape" CompositeType="NOT_COMPOSITE">
+      <ref memberName="Job" refType="PrintJob" refId="1eccdfbb-90e9-4fb3-8ec0-c22cce591179" />
+      <Sheets>
+        <Sheet Id="9e618683-5227-466d-9a6c-9375156d7f0e" XPosition="0" IsOverprint="false" Side="FRONT" Alignment="LEFT" WorkStyle="TURN" Adjustable="false">
+          <ref memberName="Resource" refType="SheetResource" refId="148b628d-82de-496f-97eb-44cbb8d43746" />
+        </Sheet>
+      </Sheets>
+      <Tasks>
+        <PrintTask Id="99210b37-1623-4989-946e-490a3d9995ed" SS_StepFactor="0" NumberOfPasses="2" UniDirection="false" SlowScanResolution="600" FastScanResolution="1016" UseInputClamping="false" UseOutputClamping="false" UseAntiStatic="false" LeadingLampPower="80" TrailingLampPower="80" IsHeatSensitive="false" DefaultThrowDistance="1000" ThrowDistanceOffset="900" Density_Color="100" Density_White="100" Density_Varnish="100" Density_Primer="100" State="PRINTING" InputAutomation="NONE" OutputAutomation="NONE" DeviceMode="HYBRID" InitialPrintPositionType="OPTIMAL" Quality="EXPRESS" Finishing="NONE" CriticalUVWindow="CLEAR_IMAGE" MaskingType="FLAT" MaskingValue="0">
+          <ref memberName="Layout" refType="Layout" refId="5b4475c5-bc4f-4ea1-a037-a6c1f9cedd7c" />
+          <Modifiers />
+          <Layers>
+            <PrintLayer Id="6a50f26d-c227-489d-875e-58a6513de2ab" ToPrint="true" NumberOfCopiesDone="1">
+              <Separations>
+                <ref refType="ImageSeparation" refId="e1844278-543b-4fe4-b606-4c874fb3136c" />
+              </Separations>
+            </PrintLayer>
+          </Layers>
+        </PrintTask>
+      </Tasks>
+      <Images>
+        <Image Id="c2b80359-c2b6-4f60-9b59-28cdbd8906fe" XPosition="15000" YPosition="15000" XScale="1" YScale="1" RotationAngle="0" XMirror="false" YMirror="false" ClippingMask="" BlendMode="KNOCKOUT">
+          <ref memberName="Resource" refType="ImageResource" refId="fe4d04ba-8cf5-4656-9555-7039830adcff" />
+          <ref memberName="Sheet" refType="Sheet" refId="9e618683-5227-466d-9a6c-9375156d7f0e" />
+        </Image>
+      </Images>
+    </Layout>
+  </Layouts>
+  <Runlist>
+    <ImageResource Id="fe4d04ba-8cf5-4656-9555-7039830adcff" Width="990000" Height="638000">
+      <Separations>
+        <ImageSeparation Id="e1844278-543b-4fe4-b606-4c874fb3136c" Resource="D:\Data\Jobs\Diagnostics\MaxInk\NozzleCheck1p19pr4p_PB01.pec" IsDigital="false" DigitalSource="" Type="COLOR" />
+      </Separations>
+    </ImageResource>
+  </Runlist>
+  <Resources>
+    <SheetResource Id="148b628d-82de-496f-97eb-44cbb8d43746" Width="1020000" Height="720000" />
+  </Resources>
+  <Modifiers />
+</PrintJob>

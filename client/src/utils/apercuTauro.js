@@ -18,6 +18,18 @@ export function motifCourt(raison) {
 /** Jobs triés dans l'ordre d'impression (n° en tête du nom) */
 export const dansOrdreImpression = (jobs) => [...jobs].sort((a, b) => String(a.nom).localeCompare(String(b.nom)));
 
+/**
+ * Lignes d'une session dans l'ordre d'impression : PDF, teintes masse (sans PDF) et mires techniques
+ * (envoyées par decoGestion au FEndMgr de la Tauro, hors comptage d'ex.).
+ */
+export function lignesSession(s) {
+  const lignes = [
+    ...(s.jobs ?? []).map((j) => ({ nom: j.nom, texte: j.teinteMasse ? `${j.nom} (teinte masse, sans PDF)` : j.nom })),
+    ...(s.mires ?? []).map((m) => ({ nom: m.nom, texte: `${m.nom} (mire, envoyée directement à la Tauro)` })),
+  ];
+  return dansOrdreImpression(lignes).map((l) => l.texte);
+}
+
 /** Ex. cumulés par commande, dans l'ordre d'apparition : « 169855 (2), 169856 (1) » */
 export function listeDossiers(items) {
   const parCmd = new Map();

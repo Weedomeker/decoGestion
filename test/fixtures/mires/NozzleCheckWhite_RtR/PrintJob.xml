@@ -1,0 +1,45 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- Tauro H3300 03/02/2021 1.0  -->
+<PrintJob PrintJobVer="-1" QEntryId="a3038c2e-ea52-493e-ae8b-421969f7531c" Id="64da718a-fda2-481e-9110-440ec09847a0" SequenceNumber="1" Name="NozzleCheckWhite_RtR" Date="10/13/2014 15:45:12" OrderNumber="1" Company="" Remarks="" DueDate="10/13/2014 15:45:12" OperatorName="">
+  <Substrate Id="e01ebc0e-68cd-4e18-82b3-de9fc105cdb8" Name="Mag200" Type="Multi Art Gloss 200g" Thickness="150" IsRollMedia="false" />
+  <Layouts>
+    <Layout Id="ead4bfd2-8c4b-4215-b6e3-13554ed6858b" Name="NozzleCheckWhite_RtR_MainLayout" NumberOfCopies="1" Thumbnail="D:\Data\Jobs\Diagnostics\NozzleCheckWhite_RtR\NozCheckWhite1234_SinglePrint_PB02.png" LastPrintDate="10/13/2014 15:45:12" State="READY" FEndLocked="false" DevLocked="true" AsantiClientId="" AlignmentPinConfig="0011000001000000" AlignmentPinConfigName="Mag200_Landscape" CompositeType="NOT_COMPOSITE">
+      <ref memberName="Job" refType="PrintJob" refId="64da718a-fda2-481e-9110-440ec09847a0" />
+      <Sheets>
+        <Sheet Id="525bb2a3-6ff0-4960-aa32-2d3703297020" XPosition="0" IsOverprint="false" Side="FRONT" Alignment="LEFT" WorkStyle="TURN" Adjustable="false">
+          <ref memberName="Resource" refType="SheetResource" refId="2e3e40cc-9966-4245-ae0e-1b1608e719f6" />
+        </Sheet>
+      </Sheets>
+      <Tasks>
+        <PrintTask Id="1bcc1fd0-113c-42d7-885f-2b5a6bcb425c" SS_StepFactor="0" NumberOfPasses="2" UniDirection="true" SlowScanResolution="600" FastScanResolution="635" UseInputClamping="false" UseOutputClamping="false" UseAntiStatic="false" LeadingLampPower="80" TrailingLampPower="80" IsHeatSensitive="false" DefaultThrowDistance="1000" ThrowDistanceOffset="900" Density_Color="100" Density_White="100" Density_Varnish="100" Density_Primer="100" State="PRINTING" InputAutomation="NONE" OutputAutomation="NONE" DeviceMode="HYBRID" InitialPrintPositionType="FROM_HOME" Quality="EXPRESS" Finishing="NONE" CriticalUVWindow="CLEAR_IMAGE" MaskingType="FLAT" MaskingValue="0">
+          <ref memberName="Layout" refType="Layout" refId="ead4bfd2-8c4b-4215-b6e3-13554ed6858b" />
+          <Modifiers />
+          <Layers>
+            <PrintLayer Id="8c3c128e-d0f6-4f0b-baff-86faadf71cda" ToPrint="true" NumberOfCopiesDone="1">
+              <Separations>
+                <ref refType="ImageSeparation" refId="f7c2eb9b-2ea8-42f1-909f-f9957cee6f59" />
+              </Separations>
+            </PrintLayer>
+          </Layers>
+        </PrintTask>
+      </Tasks>
+      <Images>
+        <Image Id="6a8b75d7-2a26-43aa-b1b5-b8851922b374" XPosition="15000" YPosition="15000" XScale="1" YScale="1" RotationAngle="0" XMirror="false" YMirror="false" ClippingMask="" BlendMode="KNOCKOUT">
+          <ref memberName="Resource" refType="ImageResource" refId="a99a1a45-e6e0-497a-8694-06ca262edfac" />
+          <ref memberName="Sheet" refType="Sheet" refId="525bb2a3-6ff0-4960-aa32-2d3703297020" />
+        </Image>
+      </Images>
+    </Layout>
+  </Layouts>
+  <Runlist>
+    <ImageResource Id="a99a1a45-e6e0-497a-8694-06ca262edfac" Width="990000" Height="638000">
+      <Separations>
+        <ImageSeparation Id="f7c2eb9b-2ea8-42f1-909f-f9957cee6f59" Resource="D:\Data\Jobs\Diagnostics\NozzleCheckWhite_RtR\NozCheckWhite1234_SinglePrint_PB02.pec" IsDigital="false" DigitalSource="" Type="COLOR" />
+      </Separations>
+    </ImageResource>
+  </Runlist>
+  <Resources>
+    <SheetResource Id="2e3e40cc-9966-4245-ae0e-1b1608e719f6" Width="1020000" Height="720000" />
+  </Resources>
+  <Modifiers />
+</PrintJob>

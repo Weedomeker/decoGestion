@@ -44,4 +44,16 @@ describe("configService — jobsConcurrency", () => {
 
     expect(result).to.deep.equal({ success: [], failed: [] });
   });
+
+  it("linkFolders lit miresTauro tel quel (objet, sans symlink) ; absent → null", async () => {
+    const { state } = require("../../server/src/services/appState");
+    const { linkFolders } = require("../../server/src/services/configService");
+    const mires = { fendmgr: "192.168.1.160:8891", MaxInk: "\\T\MaxInk" };
+    fs.writeFileSync("config.json", JSON.stringify({ miresTauro: mires }));
+    expect(await linkFolders(false)).to.deep.equal({ success: [], failed: [] });
+    expect(state.miresTauro).to.deep.equal(mires);
+    fs.writeFileSync("config.json", JSON.stringify({ vernis: ["MAT"] }));
+    await linkFolders(false);
+    expect(state.miresTauro).to.equal(null);
+  });
 });

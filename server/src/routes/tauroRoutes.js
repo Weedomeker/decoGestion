@@ -6,8 +6,13 @@ const { broadcastWS } = require("../services/websocketService");
 const logger = require("../logger/logger");
 const { calculerPlan, serialiser } = require("../tauro/planTauro");
 const { validerOptionsTauro, reprendreDepotTauro } = require("../tauro/lancerTauro");
+const { configMires } = require("../tauro/mires/config");
+const { routeurMires } = require("../tauro/mires/routesMires");
 
 const router = express.Router();
+
+// Mires techniques : messages et aperçus demandés par le FEndMgr de la Tauro
+router.use(routeurMires({ state, logger }));
 
 // Aperçu du lancement Tauro pour la sélection (ids) ou toute la file
 router.post("/tauro/plan", async (req, res) => {
@@ -17,7 +22,8 @@ router.post("/tauro/plan", async (req, res) => {
     if (invalide) return res.status(400).json({ error: invalide });
     const jobs = selectJobs(state.jobs.jobs, ids);
     if (!jobs.length) return res.status(400).json({ error: "Aucun job sélectionné." });
-    const plan = await calculerPlan(jobs, { mode, finition, relancer: relancer || [], taille });
+    // Mêmes options que le lancement (lancerTauro), sinon l'empreinte diffère
+    const plan = await calculerPlan(jobs, { mode, finition, relancer: relancer || [], taille, mires: !!configMires(state) });
     res.json(serialiser(plan));
   } catch (error) {
     const invalide = /Mode de lancement invalide/.test(error.message);
