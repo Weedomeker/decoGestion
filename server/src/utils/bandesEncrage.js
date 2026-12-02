@@ -18,6 +18,8 @@ const MARGE_GRANDE_BANDE = 86 * MM;
 const ECART_REPERE = 15 * MM;
 const ECART_NOM = 10 * MM;
 const RENFORT_MIN = 10 * MM;
+// Blanc laissé entre le bout de chaque bande et le bord de la plaque.
+const MARGE_BOUT = 10 * MM;
 
 // [distance au fond perdu, épaisseur, couleur], en mm. La bande continue s'arrête à 4 mm : le bord
 // d'un repère est à 10 mm, il garde 6 mm de blanc.
@@ -64,15 +66,17 @@ function rectanglesBandes({ plaque, panneau, reperes, nomHaut }) {
         color,
       });
 
-    CONTINUE.forEach((bande) => ajouter(plaque.x0, plaque.x1, bande));
+    const gauche = plaque.x0 + MARGE_BOUT;
+    const droite = plaque.x1 - MARGE_BOUT;
+    CONTINUE.forEach((bande) => ajouter(gauche, droite, bande));
     if (marge >= MARGE_GRANDE_BANDE) {
-      GRANDE_BANDE.forEach((bande) => ajouter(plaque.x0, plaque.x1, bande));
+      GRANDE_BANDE.forEach((bande) => ajouter(gauche, droite, bande));
       return;
     }
     const exclus = reperes[cote].map((x) => [x - ECART_REPERE, x + ECART_REPERE]);
     if (cote === "haut" && nomHaut) exclus.push([nomHaut[0] - ECART_NOM, nomHaut[1] + ECART_NOM]);
-    const debut = Math.min(...reperes[cote]);
-    const fin = Math.max(...reperes[cote]);
+    const debut = Math.max(gauche, Math.min(...reperes[cote]));
+    const fin = Math.min(droite, Math.max(...reperes[cote]));
     intervallesLibres(debut, fin, exclus).forEach(([a, b]) => ajouter(a, b, RENFORT));
   };
 

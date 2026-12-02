@@ -36,21 +36,21 @@ function bandes([plaqueL, plaqueH], [l, h], { nomHaut, reperes } = {}) {
 const de = (rects, couleur) => rects.filter((r) => r.couleur === couleur);
 
 describe("bandes d'encrage — géométrie", () => {
-  it("125x255 sur 126x260 : bande continue collée au fond perdu sur les deux petits côtés", () => {
+  it("125x255 sur 126x260 : bande continue collée au fond perdu, à 10 mm des bords de la plaque", () => {
     const { rects, ignores } = bandes([1260, 2600], [1260, 2560]);
     assert.deepStrictEqual(ignores, []);
     assert.deepStrictEqual(
       de(rects, NOIR).map(({ x, y, l, h }) => [x, y, l, h]),
       [
-        [0, 2580, 1260, 2],
-        [0, 18, 1260, 2],
+        [10, 2580, 1240, 2],
+        [10, 18, 1240, 2],
       ],
     );
     assert.deepStrictEqual(
       de(rects, PRESQUE_NOIR).map(({ x, y, l, h }) => [x, y, l, h]),
       [
-        [0, 2582, 1260, 2],
-        [0, 16, 1260, 2],
+        [10, 2582, 1240, 2],
+        [10, 16, 1240, 2],
       ],
     );
   });
@@ -108,12 +108,24 @@ describe("bandes d'encrage — géométrie", () => {
     assert.deepStrictEqual(
       rects.filter((r) => r.y > 1300).map((r) => [r.y - 2355, r.h, r.l]),
       [
-        [0, 2, 1260],
-        [2, 2, 1260],
-        [26, 25, 1260],
-        [51, 25, 1260],
+        [0, 2, 1240],
+        [2, 2, 1240],
+        [26, 25, 1240],
+        [51, 25, 1240],
       ],
     );
+  });
+
+  it("10 mm de blanc entre le bout de chaque bande et le bord de la plaque", () => {
+    for (const [plaque, panneau] of [
+      [[1260, 2600], [1260, 2560]],
+      [[1260, 2600], [1010, 2110]],
+      [[1250, 2600], [1260, 2110]],
+    ]) {
+      const { rects } = bandes(plaque, panneau);
+      assert(rects.length > 0);
+      for (const r of rects) assert(r.x >= 10 - 0.01 && r.x + r.l <= plaque[0] - 10 + 0.01, `${plaque} : ${r.x}..${r.x + r.l}`);
+    }
   });
 
   it("jamais de bande sur les grands côtés, même avec de la place", () => {
