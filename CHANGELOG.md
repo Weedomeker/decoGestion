@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.8.1] - 2026-12-02
+
+### Nouveautés
+- **bandes** : 10 mm de blanc en bout de bande d'encrage
+
 ## [2.8.0] - 2026-11-30
 
 ### Nouveautés
