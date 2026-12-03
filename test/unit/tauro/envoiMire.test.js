@@ -182,7 +182,10 @@ describe("tauro/mires : envoi au FEndMgr", () => {
       const post = f.recu.posts[0];
       assert.match(post, /^POST {2}HTTP\/1\.1\r\n/);
       assert.match(post, /Type="SubmitQueueEntry"/);
-      assert.match(post, /AcknowledgeURL="http:\/\/127\.0\.0\.1:9000\/tauro\/jmf\//);
+      // sans adresse de rappel : FEndMgr se figerait sur un decoGestion arrêté (renvois d'Asanti)
+      assert.doesNotMatch(post, /AcknowledgeURL|ReturnJMF/);
+      assert.match(post, /<QueueSubmissionParams Hold="false" URL="cid:jdf"\/>/);
+      assert.match(post, /URL="http:\/\/127\.0\.0\.1:9000\/tauro\/mires\/apercu\/MaxInk\.png"/);
       assert.match(post, /Content-ID: <jdf>/);
       assert.equal(r.urn, `urn://Pos0_${id}`);
     } finally {

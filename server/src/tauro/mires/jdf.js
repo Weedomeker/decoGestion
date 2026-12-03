@@ -186,12 +186,17 @@ ${couleurs.map((c) => `          <PixelColorant ColorantName="${echapper(c)}" Pi
 `;
 }
 
-/** Commande SubmitQueueEntry ; FEndMgr rappelle `retour`/tauro/jmf/<job> (accusé puis états). */
-function jmfSoumettre({ id, job, retour, date }) {
+/**
+ * Commande SubmitQueueEntry, sans AcknowledgeURL ni ReturnJMF (contrairement à Asanti) : FEndMgr se fige
+ * pendant chaque appel sortant sans réponse (30 s, ou délai de connexion) et retarde alors les jobs
+ * d'Asanti, qui les renvoie en double (constaté le 03/12/2026, x2resources et FEndMgr\Logs). Une adresse de
+ * rappel vers decoGestion arrêté, ou vers un poste éteint, le bloquerait à chaque état du job pendant 48 h.
+ */
+function jmfSoumettre({ id, date }) {
   return `${entete(date)}
-  <Command AcknowledgeURL="${retour}/tauro/jmf/${job}" ID="${id}" Type="SubmitQueueEntry" xsi:type="CommandSubmitQueueEntry">
+  <Command ID="${id}" Type="SubmitQueueEntry" xsi:type="CommandSubmitQueueEntry">
     <QueueFilter MaxEntries="1" QueueEntryDetails="None"/>
-    <QueueSubmissionParams Hold="false" ReturnJMF="${retour}/tauro/jmf/${job}" URL="cid:jdf"/>
+    <QueueSubmissionParams Hold="false" URL="cid:jdf"/>
   </Command>
 </JMF>
 `;

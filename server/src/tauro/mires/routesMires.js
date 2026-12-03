@@ -3,6 +3,8 @@
     - POST /tauro/jmf/:job : accusé de réception, états du job, réglages modifiés à la Tauro (Resource).
       Toujours acquitté par une Response JMF, commandes comprises, même mires désactivées : sans elle,
       FEndMgr renvoie le message et le garde en file de réessai (x2resources\Queued\<adresse de decoGestion>).
+      Depuis le 03/12/2026 les mires ne donnent plus d'adresse de rappel : la route ne sert qu'à celles
+      envoyées avant et encore sur la Tauro, et reste pour qu'elles ne figent pas FEndMgr.
     - GET /tauro/mires/apercu/:type.png : aperçu de la mire (vignette du dossier Diagnostics), que
       FEndMgr télécharge à la réception du job.
 */

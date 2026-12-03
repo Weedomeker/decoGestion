@@ -3,6 +3,7 @@
     1. image : connexion TCP brute, « <Img …/> », puis « <Img-Part Length="N"/> » + N octets (en-tête de
        4096 o, puis blocs de 1 310 720 o), « <Img-End/> » ; FEndMgr ne répond rien et ferme ;
     2. job : POST HTTP (chemin vide) multipart/related, JMF SubmitQueueEntry + JDF ; réponse JMF ReturnCode 0.
+       Sans adresse de rappel (voir jmfSoumettre) : FEndMgr ne contacte decoGestion que pour l'aperçu du JDF.
   L'image doit précéder le job (une image inutilisée est purgée après 10 min, un job sans image la réclame).
   Le .pec source n'est jamais modifié : l'identifiant (ASCII à 0x10, comme Asanti) est écrit dans la copie envoyée.
 */
@@ -136,7 +137,7 @@ async function envoyerMire(mire, o) {
   });
   const reponse = await posterJob(
     cible,
-    multipart(jmfSoumettre({ id: `m${job}`, job, retour: o.retour, date }), jdf),
+    multipart(jmfSoumettre({ id: `m${job}`, date }), jdf),
     delaiMs,
   );
   const statut = (/^HTTP\/1\.\d (\d+)/.exec(reponse) || [])[1];

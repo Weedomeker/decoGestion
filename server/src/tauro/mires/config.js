@@ -2,7 +2,7 @@
   Configuration des mires techniques (clé `miresTauro` de config.json, lue sans symlink) :
     {
       "fendmgr": "192.168.1.160:8891",          FEndMgr de la Tauro (adresse vue d'Asanti)
-      "retour": "",                              decoGestion vu de la Tauro (accusés, aperçus) ; vide :
+      "retour": "",                              decoGestion vu de la Tauro (aperçu des mires) ; vide :
                                                  adresse du poste sur le réseau de la Tauro + PORT du .env
       "MaxInk": "\\\\Tauroh3300\\d\\Data\\Jobs\\Diagnostics\\MaxInk",
       "NozzleCheckWhite": "\\\\Tauroh3300\\d\\Data\\Jobs\\Diagnostics\\NozzleCheckWhite_RtR",
