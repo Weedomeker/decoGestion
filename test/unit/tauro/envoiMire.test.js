@@ -13,7 +13,7 @@ const net = require("net");
 const { lireEnTetePec } = require("../../../server/src/tauro/mires/pec");
 const { lireMire } = require("../../../server/src/tauro/mires/fiche");
 const { construireJdf, reponseJmf } = require("../../../server/src/tauro/mires/jdf");
-const { envoyerMire } = require("../../../server/src/tauro/mires/envoiMire");
+const { envoyerMire, envoyerMireIsole } = require("../../../server/src/tauro/mires/envoiMire");
 
 const FIXTURES = path.join(__dirname, "../../fixtures/mires");
 
@@ -100,6 +100,80 @@ function fauxFEndMgr({ returnCode = 0 } = {}) {
     });
   });
   return new Promise((ok) => srv.listen(0, "127.0.0.1", () => ok({ srv, port: srv.address().port, recu })));
+}
+
+/**
+ * Faux FEndMgr dans son propre fil d'exécution (le test bloque le principal) : lit lentement, et coupe
+ * comme FEndMgr.exe (SocketTimeout) si aucun octet n'arrive pendant `inactiviteMs` alors qu'il lit.
+ */
+function fauxFEndMgrLent({ inactiviteMs }) {
+  const code = `
+    const net = require("net");
+    const { parentPort, workerData } = require("worker_threads");
+    const recu = { images: [], posts: 0, coupures: 0 };
+    let signale = false;
+    const srv = net.createServer((s) => {
+      let debut = null, b = [], taille = 0, minuteur = null, finie = false;
+      const armer = () => {
+        clearTimeout(minuteur);
+        if (finie) return;
+        minuteur = setTimeout(() => { recu.coupures++; s.destroy(); }, workerData.inactiviteMs);
+      };
+      s.on("data", (d) => {
+        if (debut === null) debut = d.subarray(0, 5).toString("latin1");
+        if (!signale) { signale = true; parentPort.postMessage({ type: "octets" }); }
+        if (debut === "POST ") {
+          if (finie) return;
+          finie = true;
+          recu.posts++;
+          s.end('HTTP/1.1 200 OK\\r\\n\\r\\n<JMF><Response Type="SubmitQueueEntry" ReturnCode="0"/></JMF>');
+          return;
+        }
+        b.push(d); taille += d.length;
+        clearTimeout(minuteur);
+        s.pause();
+        setTimeout(() => { s.resume(); armer(); }, 3);
+      });
+      s.on("end", () => {
+        finie = true;
+        clearTimeout(minuteur);
+        if (debut === "POST ") return;
+        const t = Buffer.concat(b);
+        let o = 0, octets = 0, fin = false;
+        while (o < t.length) {
+          const f = t.indexOf(0x3e, o);
+          const h = t.subarray(o, f + 1).toString("latin1");
+          o = f + 1;
+          if (h.startsWith("<Img-Part")) { const n = +/Length="(\\d+)"/.exec(h)[1]; octets += n; o += n; }
+          else if (h.startsWith("<Img-End")) { fin = true; break; }
+        }
+        recu.images.push({ octets, fin });
+        s.end();
+      });
+      s.on("close", () => clearTimeout(minuteur));
+      s.on("error", () => {});
+    });
+    srv.listen(0, "127.0.0.1", () => parentPort.postMessage({ type: "port", port: srv.address().port }));
+    parentPort.on("message", (m) => {
+      if (m === "bilan") parentPort.postMessage({ type: "bilan", recu });
+      if (m === "arret") srv.close(() => process.exit(0));
+    });
+  `;
+  const { Worker } = require("worker_threads");
+  const w = new Worker(code, { eval: true, workerData: { inactiviteMs } });
+  const attendre = (type) => new Promise((ok) => w.on("message", (m) => m.type === type && ok(m)));
+  const pret = attendre("port");
+  const premiersOctets = attendre("octets");
+  return {
+    pret,
+    premiersOctets,
+    bilan: () => {
+      const r = attendre("bilan");
+      w.postMessage("bilan");
+      return r.then((m) => m.recu);
+    },
+    arreter: () => w.terminate(),
+  };
 }
 
 describe("tauro/mires : envoi au FEndMgr", () => {
@@ -211,6 +285,64 @@ describe("tauro/mires : envoi au FEndMgr", () => {
   it("FEndMgr injoignable : erreur", async () => {
     await assert.rejects(
       envoyerMire(
+        { dossier, nom: "X", type: "MaxInk" },
+        { fendmgr: "127.0.0.1:1", retour: "http://127.0.0.1:9000", delaiMs: 2000 },
+      ),
+      /ECONNREFUSED|injoignable/,
+    );
+  });
+
+  it("FEndMgr coupe pendant l'image : erreur rattrapée, sans promesse rejetée non gérée", async () => {
+    const srv = net.createServer((s) => s.once("data", () => s.destroy()));
+    await new Promise((ok) => srv.listen(0, "127.0.0.1", ok));
+    const nonGerees = [];
+    const espion = (e) => nonGerees.push(e);
+    process.on("unhandledRejection", espion);
+    try {
+      await assert.rejects(
+        envoyerMire(
+          { dossier: dossierMire("MaxInk", { octets: 4000000 }), nom: "X", type: "MaxInk" },
+          { fendmgr: `127.0.0.1:${srv.address().port}`, retour: "http://127.0.0.1:9000", bloc: 30000 },
+        ),
+      );
+      await new Promise((ok) => setTimeout(ok, 50));
+      assert.deepEqual(nonGerees, []);
+    } finally {
+      process.off("unhandledRejection", espion);
+      srv.close();
+    }
+  });
+
+  // 03/12/2026 : MaxInk (1,2 Go) coupée par FEndMgr (SocketTimeout 10 s sans octet) pendant qu'un gros PDF
+  // bloquait le processus. L'envoi isolé dans un fil d'exécution continue malgré le blocage.
+  it("envoi isolé : continue pendant que le processus principal est bloqué", async function () {
+    this.timeout(20000);
+    const grosDossier = dossierMire("MaxInk", { octets: 8000000 });
+    const f = fauxFEndMgrLent({ inactiviteMs: 300 });
+    try {
+      const { port } = await f.pret;
+      const envoi = envoyerMireIsole(
+        { dossier: grosDossier, nom: "001_S0312A_MIRE_MaxInk", type: "MaxInk" },
+        { fendmgr: `127.0.0.1:${port}`, retour: "http://127.0.0.1:9000", bloc: 65536 },
+      );
+      await f.premiersOctets;
+      const fin = Date.now() + 1500; // traitement synchrone d'un gros PDF
+      while (Date.now() < fin);
+      await envoi;
+      const recu = await f.bilan();
+      assert.equal(recu.coupures, 0);
+      assert.equal(recu.images.length, 1);
+      assert.ok(recu.images[0].fin);
+      assert.equal(recu.images[0].octets, 4096 + 8000000);
+      assert.equal(recu.posts, 1);
+    } finally {
+      await f.arreter();
+    }
+  });
+
+  it("envoi isolé : erreur du fil d'exécution remontée", async () => {
+    await assert.rejects(
+      envoyerMireIsole(
         { dossier, nom: "X", type: "MaxInk" },
         { fendmgr: "127.0.0.1:1", retour: "http://127.0.0.1:9000", delaiMs: 2000 },
       ),

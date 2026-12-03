@@ -5,12 +5,17 @@
     2. job : POST HTTP (chemin vide) multipart/related, JMF SubmitQueueEntry + JDF ; réponse JMF ReturnCode 0.
        Sans adresse de rappel (voir jmfSoumettre) : FEndMgr ne contacte decoGestion que pour l'aperçu du JDF.
   L'image doit précéder le job (une image inutilisée est purgée après 10 min, un job sans image la réclame).
+  FEndMgr coupe une image dès qu'aucun octet n'arrive pendant 10 s (`SocketTimeout`) : envoyée depuis le
+  processus des jobs, MaxInk (1,2 Go, ~4 min) l'était à chaque traitement synchrone d'un gros PDF (02 et
+  03/12/2026). `envoyerMireIsole` envoie donc depuis un fil d'exécution à part (envoiMireFil.js).
   Le .pec source n'est jamais modifié : l'identifiant (ASCII à 0x10, comme Asanti) est écrit dans la copie envoyée.
 */
 "use strict";
 const fs = require("fs");
 const net = require("net");
 const crypto = require("crypto");
+const path = require("path");
+const { Worker } = require("worker_threads");
 const { lireEnTetePec, OFFSET_ID } = require("./pec");
 const { lireMire } = require("./fiche");
 const { construireJdf, jmfSoumettre, multipart } = require("./jdf");
@@ -51,6 +56,8 @@ async function envoyerImage(cible, { fichier, pec, urn, hex, job, bloc, delaiMs 
     // FEndMgr ne répond rien : une réinitialisation après <Img-End/> n'est pas une erreur
     s.on("error", (e) => (toutEcrit && e.code === "ECONNRESET" ? undefined : reject(e)));
   });
+  // Attendue seulement si toute l'image est écrite ; sinon l'erreur d'écriture est levée à sa place
+  fermee.catch(() => {});
   const ecrire = (b) => new Promise((ok, ko) => s.write(b, (e) => (e ? ko(e) : ok())));
   const fd = fs.openSync(fichier, "r");
   try {
@@ -148,4 +155,27 @@ async function envoyerMire(mire, o) {
   return { urn, job };
 }
 
-module.exports = { envoyerMire, adresse };
+/**
+ * Même envoi que envoyerMire, depuis un fil d'exécution à part : le traitement des PDF, synchrone dans le
+ * processus principal, ne peut plus interrompre le flux de l'image plus de 10 s.
+ */
+function envoyerMireIsole(mire, o) {
+  return new Promise((resolve, reject) => {
+    const fil = new Worker(path.join(__dirname, "envoiMireFil.js"), { workerData: { mire, o } });
+    let fini = false;
+    fil.once("message", (m) => {
+      fini = true;
+      if (m.ok) resolve(m.resultat);
+      else reject(Object.assign(new Error(m.message), m.code ? { code: m.code } : {}));
+    });
+    fil.once("error", (e) => {
+      fini = true;
+      reject(e);
+    });
+    fil.once("exit", (code) => {
+      if (!fini) reject(new Error(`Envoi de la mire ${mire.nom} interrompu (fil d'exécution arrêté, code ${code})`));
+    });
+  });
+}
+
+module.exports = { envoyerMire, envoyerMireIsole, adresse };

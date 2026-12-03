@@ -15,7 +15,7 @@ function envoyeurMires(deps, logger) {
   if (deps.envoyerMires) return deps.envoyerMires;
   return (mires, { config }) => {
     const { envoyerMiresSession } = require("./mires/lancementMires");
-    const { envoyerMire } = require("./mires/envoiMire");
+    const { envoyerMireIsole: envoyerMire } = require("./mires/envoiMire");
     const { inscrire, dejaInscrit } = require("./journalTauro");
     return envoyerMiresSession(mires, { config, logger, envoyerMire, inscrire, dejaInscrit });
   };
