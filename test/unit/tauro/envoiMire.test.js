@@ -226,6 +226,18 @@ describe("tauro/mires : envoi au FEndMgr", () => {
     assert.match(jdf, /ParamName="NumberOfPasses"><ParamValue_Integer value="2"/);
   });
 
+  it("JDF : position jamais avant celle de la fiche une fois reconvertie en µm (tronquée, simple ou double précision)", () => {
+    // 07/12/2026 : CTM 42.519685 pt → Y=14999 µm sur la Tauro, avant la piste (SSmin 15000) → overprint_error (252)
+    const m = lireMire(dossier);
+    const jdf = construireJdf({ mire: m, pec: lireEnTetePec(m.pec), nom: "M", urn: "urn://x", job: "DG1", retour: "http://h", type: "MaxInk" });
+    const [, x, y] = jdf.match(/CTM="1 0 0 1 ([\d.]+) ([\d.]+)"/).map(Number);
+    const f = Math.fround;
+    const enUm = (p) => [Math.trunc((p * 25400) / 72), Math.trunc(f(f(p) * f(25400 / 72)))];
+    for (const v of enUm(x)) assert.ok(v >= m.position.x, `X ${v} < ${m.position.x}`);
+    for (const v of enUm(y)) assert.ok(v >= m.position.y, `Y ${v} < ${m.position.y}`);
+    assert.ok(y - (m.position.y * 72) / 25400 < 0.01, "décalage négligeable");
+  });
+
   it("envoi : image identique à l'octet près (identifiant en ASCII à 0x10), puis SubmitQueueEntry", async () => {
     const f = await fauxFEndMgr();
     try {

@@ -9,6 +9,12 @@ const echapper = (s) =>
   String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const PT = 72 / 25400; // µm → points
 const pts = (um) => (um * PT).toFixed(6);
+/**
+ * Position de l'image : arrondie vers le haut avec 1 µm de marge. La Tauro reconvertit en µm en tronquant
+ * (42.519685 pt → Y=14999) : l'image commençait avant la piste (SSmin 15000) et partait en
+ * overprint_error, incident 252 (07/12/2026, seule mire jamais lancée à l'impression).
+ */
+const ptsPosition = (um) => (Math.ceil((um + 1) * PT * 1e6) / 1e6).toFixed(6);
 const AGENT = 'AgentName="decoGestion" AgentVersion="1.0"';
 
 /**
@@ -36,8 +42,8 @@ function construireJdf(o) {
   const larg = Math.round((pec.pxX / resX) * 25400),
     haut = Math.round((pec.pxY / resY) * 25400); // µm
   const feuille = { l: pts(mire.feuille.largeur), h: pts(mire.feuille.hauteur) };
-  const x = pts(mire.position.x),
-    y = pts(mire.position.y);
+  const x = ptsPosition(mire.position.x),
+    y = ptsPosition(mire.position.y);
   const couleurs = [...new Set(pec.noms.map((c) => c.replace(/_\d+$/, "")))];
   const blanc = couleurs.some((c) => /white/i.test(c));
   const qualite = t.Quality ? t.Quality.charAt(0) + t.Quality.slice(1).toLowerCase() : "Standard"; // EXPRESS → Express
