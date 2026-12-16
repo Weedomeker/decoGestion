@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.9.0] - 2026-12-16
+
+### Nouveautés
+- **expo** : panneaux EXPO depuis les PDF des crea (logo modele d'exposition)
+
+### Corrections
+- **tauro** : position des mires arrondie vers le haut (overprint_error 252)
+- **tauro** : envoi des mires depuis un fil d'execution a part
+- **tauro** : mires sans adresse de rappel vers decoGestion
+
 ## [2.8.1] - 2026-12-02
 
 ### Nouveautés
