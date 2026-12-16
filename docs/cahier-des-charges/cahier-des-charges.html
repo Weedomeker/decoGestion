@@ -134,7 +134,7 @@
 <table>
   <tr><th style="width:27%">Fichier</th><th>Contenu</th></tr>
   <tr><td><code>.env</code> et <code>client/.env</code></td><td>Port, accès MongoDB, Gamesys, Redis, clé Google Maps. Jamais dans git.</td></tr>
-  <tr><td><code>config.json</code></td><td>Dossiers réseau LM, CASTO, BRICO, ECOM, aperçus et Tauro, dossier des PDF sur-mesure (<code>SM</code>) et dossier de découpe sur-mesure (<code>decoupeSM</code>), finitions, format de page des JPG, nombre de jobs en parallèle. Modifiable depuis la fenêtre Config.</td></tr>
+  <tr><td><code>config.json</code></td><td>Dossiers réseau LM, CASTO, BRICO, ECOM, aperçus et Tauro, dossier des PDF sur-mesure (<code>SM</code>), dossier des PDF expo (<code>EXPO</code>, « SESSIONS PRINTSA » par défaut) et dossier de découpe sur-mesure (<code>decoupeSM</code>), finitions, format de page des JPG, nombre de jobs en parallèle. Modifiable depuis la fenêtre Config.</td></tr>
   <tr><td><code>server/formatsTauro.conf</code></td><td>Plaques proposées : 101x215, 126x260, 150x305, 151x260. Une plaque absente de cette liste peut bloquer une commande.</td></tr>
 </table>
 <h3>Fichiers sources</h3>
@@ -237,6 +237,16 @@
 <p>Chaque étiquette montre le panneau réel, avec la ville, le décor, l'orientation et la taille réelle. Elle porte le numéro du panneau, quel que soit l'ordre dans lequel les jobs se terminent, et la planche suit ces numéros :</p>
 <div class="eg">169580 01/03 — AMIENS JARDIN SECRET GAUCHE 80X210</div>
 <div class="note">Non encore validé en production : la lecture du QR et le calage sur la table de découpe, ainsi que le passage au RIP, n'ont pas été essayés. Tant que le dossier de découpe n'est pas renseigné, un sur-mesure imprimé est refusé.</div>
+<h3>Expo (modèle d'exposition)</h3>
+<p>Un panneau expo est un panneau du catalogue dont la créa a refait le visuel avec le logo « déco-K-in modèle d'exposition ». Le magasin le demande par téléphone ou par mail : Gamesys ne l'indique pas. C'est le PDF déposé par la créa dans le dossier expo (réglage « Expo » de la fenêtre Config, par défaut « SESSIONS PRINTSA ») qui fait foi, à condition que le mot EXPO figure dans le nom du dossier ou du fichier :</p>
+<div class="eg">2026-11 NOVEMBRE\170163 LM ROQUES SUR GARONNE EXPO\MASSA 150x210 94922908 BRILLANT.pdf<br>2026-11 NOVEMBRE\1700137 LM CHERBOURG EXPO\ARCHE tricolor 125x255+BLANC EXPO gauche MAT.pdf<br>2026-03 MARS\163049 LM BREST KaolinSauge H210cm(2)Expo +BLANC BRILL.pdf</div>
+<ul>
+  <li><b>Détection</b> : en chargeant une commande, l'application cherche ces PDF dans le mois en cours et le précédent. Si elle en trouve, chaque panneau prend le sien : même référence LM, sinon même format et même décor. La ligne porte le badge <b>EXPO</b>. Le bouton « Traiter comme expo » fait la même recherche pour une ligne.</li>
+  <li><b>Panneau sans PDF expo</b> dans une commande expo : la ligne est décochée (« Expo : PDF avec logo introuvable »). Le visuel du catalogue, sans logo, ne part jamais sans qu'on l'ait choisi.</li>
+  <li><b>Traitement</b> : comme un panneau du catalogue (référence et format contrôlés, plaque, découpe standard), mais avec le PDF de la créa. Le stock n'est pas proposé : un panneau en stock n'a pas le logo. Un PDF qui regroupe plusieurs panneaux sans format dans son nom (« H210cm(2) ») est découpé comme un sur-mesure.</li>
+  <li><b>Sorties</b> : « EXPO » dans le nom du PDF, du JPG et sur la plaque ; JPG et miniature d'étiquette tirés du PDF de la créa (avec le logo) ; « EXPO » sur l'étiquette et en tête du commentaire de l'historique.</li>
+</ul>
+<div class="eg">170248 - LM CHARTRES - 101x215 - ZELLIE SAUGE 100x210+BLANC 94964000 BRILLANT EXPO 1_EX.pdf<br>Étiquette : EXPO CHARTRES ZELLIE SAUGE 94964000 100X210 — commentaire : EXPO</div>
 <h3>Teinte masse</h3>
 <p>Huit modèles : NOIR ZERO, BLANC ZERO, GRANIT 3, ALU BROSSE, BRONZE BROSSE, CUIVRE BROSSE, NOIR BROSSE, OR BROSSE. Rien n'est imprimé : pas de fichier source, pas de PDF, seulement une image JPG et les étiquettes. Le nom du JPG porte le format du panneau et non celui de la plaque.</p>
 <h3>Autres cas</h3>
@@ -342,6 +352,7 @@
 <ul>
   <li><b>Visuel standard</b> : copie de l'aperçu, tournée en portrait. Sans aperçu, il est calculé depuis le PDF.</li>
   <li><b>Deux crédences</b> : toujours calculé depuis le PDF de la plaque, car certains aperçus sont mal nommés.</li>
+  <li><b>Expo</b> : toujours calculé depuis le PDF de la créa, l'aperçu du catalogue n'ayant pas le logo. La miniature d'étiquette en est une copie.</li>
   <li><b>Teinte masse et stock</b> : tiré de l'aperçu, avec la mention « EN STOCK » pour le stock.</li>
 </ul>
 <h3>Étiquettes</h3>

@@ -2,6 +2,8 @@ const path = require("path");
 const logger = require("../logger/logger");
 const { state } = require("../services/appState");
 const { trouverPdfSession } = require("../surMesure/sessionPdf");
+const { trouverPdfExpo } = require("../expo/expoPdf");
+const { dossierExpo } = require("./expoController");
 const {
   apparierPanneaux,
   complementPdf,
@@ -26,12 +28,17 @@ async function getPanneaux(req, res) {
   if (!/^\d+$/.test(numero) || lignes.length === 0) {
     return res.status(400).json({ error: "Numéro de commande ou lignes manquants." });
   }
-  if (!state.paths.sourceSM) {
+  // Expo sans référence catalogue (visuel refait sur plusieurs panneaux) : mêmes règles que le
+  // sur-mesure, mais PDF pris parmi les PDF expo de la commande.
+  const expo = req.body.expo === true;
+  if (!expo && !state.paths.sourceSM) {
     return res.status(503).json({ error: "Dossier source sur-mesure non configuré (clé SM de config.json)." });
   }
 
   try {
-    const candidats = await trouverPdfSession(state.paths.sourceSM, numero);
+    const candidats = expo
+      ? (await trouverPdfExpo(dossierExpo(), numero)).filter((p) => !p.ref)
+      : await trouverPdfSession(state.paths.sourceSM, numero);
     const pdf = candidats.find((c) => c.nom === req.body.pdf) || candidats[0];
     if (!pdf) return res.json({ pdf: null, candidats: [], panneaux: [], ecarts: [] });
 

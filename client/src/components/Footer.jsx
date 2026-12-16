@@ -6,7 +6,7 @@ import PropTypes from "prop-types";
 const GO = 2 ** 30;
 const SEUIL_ALERTE = 20 * GO; // orange
 const SEUIL_CRITIQUE = 5 * GO; // rouge
-const PARTAGES = ["LM", "CASTO", "BRICO", "ECOM", "TAURO", "SM"];
+const PARTAGES = ["LM", "CASTO", "BRICO", "ECOM", "TAURO", "SM", "EXPO"];
 
 const heure = (iso) => (iso ? new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : null);
 

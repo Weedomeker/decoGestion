@@ -8,6 +8,7 @@ import { formatPrix } from "../utils/prix";
 import { resumeDossiers } from "../utils/resumeDossiers";
 import { findFormatTauro } from "../utils/formatTauro";
 import { estSurMesureVisuel, lignesVersPanneaux, remplacerLignes, requeteLignes } from "../utils/surMesure";
+import { associerExpo, EXPO_SANS_PDF } from "../utils/expo";
 
 const CLIENTS = ["LM", "CASTO", "ECOM", "BRICO"];
 const CLIENT_ALIASES = {
@@ -212,22 +213,48 @@ function buildRows(payload, pathData, formatTauro) {
 }
 
 // Une ligne par panneau du PDF des créa. Sans réponse du serveur, les lignes restent à traiter à la main.
-async function appliquerSurMesure(rows, numero, warnings) {
-  const lignes = rows.filter(estSurMesureVisuel);
+// `expo` : lignes d'une commande expo sans PDF à réf LM, découpées depuis les PDF expo.
+async function appliquerSurMesure(rows, numero, warnings, expo = false) {
+  const estVisee = (r) => estSurMesureVisuel(r) && !!r.expo === expo;
+  const lignes = rows.filter(estVisee);
   if (lignes.length === 0) return rows;
+  const libelle = expo ? "expo" : "sur-mesure";
   try {
     const response = await fetch(`${API_BASE}/sur-mesure/panneaux`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ numero, lignes: requeteLignes(lignes) }),
+      body: JSON.stringify({ numero, expo, lignes: requeteLignes(lignes) }),
     });
     const body = await response.json();
     if (!response.ok) throw new Error(body.error || `Erreur ${response.status}`);
-    if (!body.pdf) warnings.push(`${numero} : aucun PDF sur-mesure trouvé dans le dossier des créa.`);
-    return remplacerLignes(rows, estSurMesureVisuel, lignesVersPanneaux(lignes, body));
+    if (!body.pdf) warnings.push(`${numero} : aucun PDF ${libelle} trouvé dans le dossier des créa.`);
+    return remplacerLignes(rows, estVisee, lignesVersPanneaux(lignes, body));
   } catch (error) {
-    warnings.push(`${numero} : sur-mesure non lu (${error.message}).`);
-    return remplacerLignes(rows, estSurMesureVisuel, lignesVersPanneaux(lignes, { pdf: null }));
+    warnings.push(`${numero} : ${libelle} non lu (${error.message}).`);
+    return remplacerLignes(rows, estVisee, lignesVersPanneaux(lignes, { pdf: null }));
+  }
+}
+
+// Commande expo (PDF avec logo dans le dossier expo des créa) : chaque ligne prend son PDF expo.
+// Le dossier injoignable ne bloque rien : les lignes gardent le catalogue, avec un avertissement.
+async function appliquerExpo(rows, numero, warnings) {
+  try {
+    const response = await fetch(`${API_BASE}/expo/${numero}`, { headers: { Accept: "application/json" } });
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.error || `Erreur ${response.status}`);
+    if (body.error) warnings.push(`${numero} : dossier expo illisible (${body.error}).`);
+    if (!body.expo) return rows;
+    const { rows: associees } = associerExpo(rows, body.pdfs);
+    const manquants = associees.filter((r) => r.status === EXPO_SANS_PDF);
+    warnings.push(
+      `${numero} : commande EXPO (${body.pdfs.length} PDF avec logo)${
+        manquants.length ? ` — ${manquants.length} ligne(s) sans PDF expo, à vérifier` : ""
+      }.`,
+    );
+    return appliquerSurMesure(associees, numero, warnings, true);
+  } catch (error) {
+    warnings.push(`${numero} : recherche expo impossible (${error.message}).`);
+    return rows;
   }
 }
 
@@ -404,7 +431,11 @@ function DossierAutocomplete({ pathData, formatTauro, onAutoFill, gamesysOk, con
 
       const clientKey = findKnownClient(body.client) || "";
       setIsLoading(true);
-      const rows = await appliquerSurMesure(buildRows(body, pathData, formatTauro), numero, warnings);
+      const rows = await appliquerSurMesure(
+        await appliquerExpo(buildRows(body, pathData, formatTauro), numero, warnings),
+        numero,
+        warnings,
+      );
       setIsLoading(false);
       const pkRows = buildProfilsKitsRows(body, clientKey);
       // On garde toute ligne dont le dossier de format a été résolu (ou teinte masse),

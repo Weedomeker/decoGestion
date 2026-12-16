@@ -20,6 +20,15 @@ describe("nomsJob", () => {
     assert.equal(r.fileName2, "");
   });
 
+  it("expo : EXPO dans le nom, une seule fois", () => {
+    assert.equal(nomsJob({ ...base, expo: true }).fileName, "169034 - LM AMIENS - 151x260 - BETON CLAIR 150x255 MAT EXPO 4_EX");
+    assert.equal(
+      nomsJob({ ...base, expo: true, visuel: "ARCHE 100x255+BLANC EXPO droit MAT.pdf" }).fileName,
+      "169034 - LM AMIENS - 151x260 - ARCHE 100x255+BLANC EXPO droit MAT 4_EX",
+    );
+    assert.equal(nomsJob({ ...base, expo: true, smBase: "169034 - LM AMIENS - 80x210 - ONYX MAT" }).fileName, "169034 - LM AMIENS - 80x210 - ONYX MAT EXPO 4_EX");
+  });
+
   const cred = {
     cmd: 169034,
     cmd2: 0,

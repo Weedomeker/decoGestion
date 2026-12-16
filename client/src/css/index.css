@@ -2021,6 +2021,12 @@ img.ui.image:not(.header-logo) {
   margin: 4px 0 0;
 }
 
+/* Expo : visuel avec logo, à ne pas imprimer depuis le catalogue */
+.badge--expo {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
 .sm-panneau {
   display: flex;
   flex-direction: column;

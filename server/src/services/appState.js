@@ -26,6 +26,7 @@ const state = {
     decoBRICO: "",
     previewDeco: "",
     sourceSM: "",
+    sourceExpo: "", // PDF expo des créa (clé `EXPO` de config.json, expo/expoPdf.js)
     decoupeSM: "",
     sortieDevSecours: "",
     attenteTauro: "", // vide : PDF de session déposés directement, sans file d'ordre (fileDepot.js)
@@ -71,7 +72,7 @@ const state = {
   // Version de l'appli : build-info.json (écrit au build, seule source en prod) sinon package.json + git.
   app: { version: undefined, commit: null, buildDate: null },
   appVersion: undefined, // alias de app.version (usages historiques)
-  networkStatus: { LM: false, CASTO: false, BRICO: false, ECOM: false, PREVIEW: false, SM: false, DECOUPESM: false, TAURO: false },
+  networkStatus: { LM: false, CASTO: false, BRICO: false, ECOM: false, PREVIEW: false, SM: false, EXPO: false, DECOUPESM: false, TAURO: false },
   networkDepuis: {}, // { LM: ISO, ... } : date du dernier changement d'état de chaque chemin
   disque: { sortie: null, temp: null }, // { dossier, libre } mesurés par checkNetworkPaths
 };

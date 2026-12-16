@@ -11,6 +11,7 @@ const configPath = path.join("./config.json");
 // `attenteTauro` : dossier d'attente des PDF de session avant leur dépôt dans l'ordre (fileDepot.js).
 const CHEMINS_DIRECTS = {
   SM: "sourceSM",
+  EXPO: "sourceExpo",
   decoupeSM: "decoupeSM",
   sortieDevSecours: "sortieDevSecours",
   attenteTauro: "attenteTauro",

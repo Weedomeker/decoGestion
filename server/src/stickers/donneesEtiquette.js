@@ -16,6 +16,7 @@ const JETONS = [
   { cle: "format", libelle: "Format", exemple: "80x210" },
   { cle: "orientation", libelle: "Gauche / Droit / Centre", exemple: "GAUCHE" },
   { cle: "client", libelle: "Enseigne", exemple: "LM" },
+  { cle: "expo", libelle: "Mention EXPO (vide sinon)", exemple: "EXPO" },
   { cle: "infos", libelle: "Ligne d'infos complète", exemple: "AMIENS JARDIN SECRET GAUCHE 3612345678901 80X210" },
 ];
 
@@ -58,15 +59,20 @@ function donneesEtiquette(cmd, numCmd, ex, opts = {}) {
   const format = cmd.smFormat || formatRaw?.split("_").pop().replace("/", "").trim() || "";
   const refStr = ref && ref !== 0 ? String(ref) : "";
 
-  const infoCommande = cmd.smBase
-    ? [cmd.ville || "", cmd.ref || "", cmd.orientation || "", cmd.smFormat]
-    : [cmd.ville || "", deco, orientationMatch ? orientationMatch[0] : "", refStr, format || "Format inconnu"];
+  const infoCommande = [
+    // Expo : visuel avec logo pour l'exposition en magasin, à ne pas confondre avec le catalogue.
+    cmd.expo ? "EXPO" : "",
+    ...(cmd.smBase
+      ? [cmd.ville || "", cmd.ref || "", cmd.orientation || "", cmd.smFormat]
+      : [cmd.ville || "", deco, orientationMatch ? orientationMatch[0] : "", refStr, format || "Format inconnu"]),
+  ];
 
   // Miniature : recherchée par ref (cf. findPreviewFile) ; un sur-mesure a la sienne.
   let miniaturePath = null;
   let miniatureFichier = null;
-  if (cmd.smBase) {
-    if (opts.jpgSurMesureDir) miniaturePath = cheminApercuSurMesure(opts.jpgSurMesureDir, cmd.smBase);
+  if (cmd.smBase || cmd.expoBase) {
+    // Expo : jamais la miniature du catalogue, elle n'a pas le logo.
+    if (opts.jpgSurMesureDir) miniaturePath = cheminApercuSurMesure(opts.jpgSurMesureDir, cmd.smBase || cmd.expoBase);
   } else if (refStr) {
     miniatureFichier = findPreviewFile(refStr, visuelRaw, opts.files || []) || null;
     if (miniatureFichier) miniaturePath = path.join(opts.previewDir || PREVIEW_DIR, miniatureFichier);
@@ -81,6 +87,7 @@ function donneesEtiquette(cmd, numCmd, ex, opts = {}) {
     ref: cmd.smBase ? String(cmd.ref || "") : refStr,
     format: format.toUpperCase(),
     orientation,
+    expo: cmd.expo ? "EXPO" : "",
     client: cmd.client || "",
     // Espaces compactés : un champ vide décentrait la ligne
     infos: infoCommande.join(" ").replace(/\s+/g, " ").trim().toUpperCase(),

@@ -78,6 +78,9 @@ function createJob(
     smBase: surMesureData?.smBase || undefined,
     smFormat: surMesureData?.smFormat || undefined,
     smVernis: surMesureData?.smVernis || undefined,
+    // Expo : visuel refait par la créa avec un logo (PDF du dossier EXPO), jamais celui du catalogue.
+    expo: surMesureData?.expo === true || undefined,
+    expoBase: surMesureData?.expoBase || undefined,
   };
 
   return newJob;

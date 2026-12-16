@@ -125,8 +125,8 @@ async function createStickers(numCmd, ex, outPath, cmd, showDataCmd) {
     donnees.miniaturePath = cmd.miniatureForcee.chemin || null;
     donnees.miniatureData = cmd.miniatureForcee.data || null;
     logger.debug(`generateStickers: miniature imposée (${cmd.miniatureForcee.nom})`);
-  } else if (cmd.smBase) {
-    logger.debug(`generateStickers: miniature sur-mesure pour "${cmd.smBase}"`);
+  } else if (cmd.smBase || cmd.expoBase) {
+    logger.debug(`generateStickers: miniature ${cmd.smBase ? "sur-mesure" : "expo"} pour "${cmd.smBase || cmd.expoBase}"`);
   } else if (!donnees.ref) {
     logger.info(`generateStickers: pas de référence pour "${visuel}", étiquette sans miniature`);
   } else if (!donnees.miniatureFichier) {
@@ -170,7 +170,8 @@ async function createStickers(numCmd, ex, outPath, cmd, showDataCmd) {
       (useSecond ? cmd.format2_visu : cmd.format_visu)
         ?.split("_").pop()?.trim() || "unknown";
     const smTag = cmd.smBase ? "_SM" : "";
-    const fileName = `${commandId}${smTag}${visuelTag}${vernisTag}_${formatTag}_${ex.split("/")[0]}.pdf`;
+    const expoTag = cmd.expo ? "_EXPO" : "";
+    const fileName = `${commandId}${smTag}${expoTag}${visuelTag}${vernisTag}_${formatTag}_${ex.split("/")[0]}.pdf`;
     await fs.promises.writeFile(`${outPath}/${fileName}`, pdfBytes);
   } catch (error) {
     logger.error("La génération des étiquettes a échoué : ", error);
