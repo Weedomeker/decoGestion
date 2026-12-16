@@ -39,9 +39,12 @@ function decouperNom(nom) {
   const propre = nom
     .replace(/[\s_]*\(\d+\)[\s_]*/, " ")
     .replace(/^(\d+)\s*-\s*/, "$1 ")
+    // Expo : le mot est déjà dans le nom de sortie (mentionExpo), il ne doit pas s'y répéter.
+    .replace(/[\s_]*\bexpo\b/gi, "")
     .trim();
-  const m = propre.match(/^(.*?)[\s_]*(?<![A-Za-zÀ-ÿ])((?:\+\s*\S+\s+)?(?:MAT|BRILLANT))$/i);
-  return m ? { base: m[1], finition: m[2] } : { base: propre, finition: "" };
+  // « BRILL » : abréviation des créa pour BRILLANT (« …Expo +BLANC BRILL »).
+  const m = propre.match(/^(.*?)[\s_]*(?<![A-Za-zÀ-ÿ])((?:\+\s*\S+\s+)?(?:MAT|BRILLANT|BRILL))$/i);
+  return m ? { base: m[1], finition: m[2].replace(/BRILL$/i, "BRILLANT") } : { base: propre, finition: "" };
 }
 
 // Panneaux numérotés de gauche à droite dans l'ordre des pages.

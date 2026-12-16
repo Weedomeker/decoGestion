@@ -46,6 +46,7 @@ import {
   remplacerLignes,
   requeteLignes,
 } from "./utils/surMesure";
+import { associerExpo, optionsVisuelExpo, refExpo } from "./utils/expo";
 
 function App() {
   const [isLoading, setIsLoading] = useState(true);
@@ -411,7 +412,7 @@ function App() {
       const response = await fetch(`${API_BASE}/sur-mesure/panneaux`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ numero, pdf, lignes: requeteLignes(lignes) }),
+        body: JSON.stringify({ numero, pdf, expo: !!lignes[0].expo, lignes: requeteLignes(lignes) }),
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || `Erreur ${response.status}`);
@@ -420,6 +421,27 @@ function App() {
       setDossierJobs((prev) => remplacerLignes(prev, (j) => ids.has(j.smLigne?.id ?? j.id), nouvelles));
     } catch (error) {
       showToast(`Sur-mesure : ${error.message}`, "error");
+    }
+  }
+
+  // « Traiter comme expo » : la ligne prend son PDF avec logo dans le dossier expo des créa. Un PDF
+  // sans réf LM (visuel sur plusieurs panneaux) passe par la voie sur-mesure.
+  async function chargerExpo(job) {
+    const numero = job.dossierNumero || job.numCmd;
+    try {
+      const response = await fetch(`${API_BASE}/expo/${numero}`, { headers: { Accept: "application/json" } });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || `Erreur ${response.status}`);
+      if (!body.expo) throw new Error(`aucun PDF EXPO pour la commande ${numero} dans ${body.dossier || "le dossier expo"}`);
+      const {
+        rows: [ligne],
+        surMesure,
+      } = associerExpo([job], body.pdfs);
+      if (surMesure.length) return chargerSurMesure(surMesure);
+      updateDossierJob(job._idx, ligne);
+      if (!ligne.expoPdf) showToast("Expo : choisissez le PDF avec logo dans la liste des visuels", "warning");
+    } catch (error) {
+      showToast(`Expo : ${error.message}`, "error");
     }
   }
 
@@ -682,6 +704,8 @@ function App() {
             orientation: job.orientation ?? "",
             printFormat: job.printFormat ?? "",
             smPanneau: job.smPanneau ?? null,
+            expo: !!job.expo,
+            expoRef: job.expo ? job.expoRef : undefined,
             stock: false,
           };
           const response = await fetch(`${API_BASE}/add_job`, {
@@ -1393,13 +1417,31 @@ function App() {
                                           <Dropdown
                                             compact selection search
                                             placeholder={rowFiles.length ? "Aucun visuel trouvé — choisir…" : "Aucun visuel dans ce format"}
-                                            options={rowFiles.map((f) => ({ key: f.name, text: f.name.split("/").pop().replace(/\.[^/.]+$/, ""), value: f.name }))}
+                                            options={[
+                                              ...optionsVisuelExpo(job),
+                                              ...rowFiles.map((f) => ({ key: f.name, text: f.name.split("/").pop().replace(/\.[^/.]+$/, ""), value: f.name })),
+                                            ]}
                                             value={job.selectedFileObject?.name || ""}
                                             onChange={(_, d) => {
+                                              // Un PDF expo garde la ligne en expo ; un visuel du catalogue l'en sort.
+                                              const pdfExpo = (job.expoCandidats || []).find((p) => p.chemin === d.value);
+                                              if (pdfExpo) {
+                                                updateDossierJob(job._idx, {
+                                                  expo: true,
+                                                  expoPdf: pdfExpo.nom,
+                                                  expoRef: refExpo(job, pdfExpo),
+                                                  selectedFileObject: { name: pdfExpo.chemin },
+                                                  prodBlanc: REGEX_BLANC.test(pdfExpo.nom),
+                                                  status: job.formatTauroValue ? "Prêt" : "Format Tauro requis",
+                                                });
+                                                return;
+                                              }
                                               const sel = rowFiles.find((f) => f.name === d.value);
                                               updateDossierJob(job._idx, {
                                                 selectedFileObject: sel || null,
                                                 prodBlanc: REGEX_BLANC.test((sel?.name || "").split("/").pop()),
+                                                expo: false,
+                                                expoPdf: undefined,
                                               });
                                               setDossierPreview(sel?.name || null);
                                             }}
@@ -1416,6 +1458,26 @@ function App() {
                                           >
                                             Traiter comme sur-mesure
                                           </button>
+                                        )}
+                                        {!job.expo && !job.teinteMasse && (
+                                          <button
+                                            type="button"
+                                            className="toggle-chip"
+                                            title="Chercher le PDF avec logo dans le dossier expo des créa (réglage Config › Expo)"
+                                            onClick={() => chargerExpo(job)}
+                                          >
+                                            Traiter comme expo
+                                          </button>
+                                        )}
+                                        {job.expo && (
+                                          <div>
+                                            <span
+                                              className="badge badge--expo badge--ligne"
+                                              title={job.expoPdf || job.smPdf ? `PDF avec logo : ${job.expoPdf || job.smPdf}` : "Expo : PDF avec logo à choisir"}
+                                            >
+                                              EXPO
+                                            </span>
+                                          </div>
                                         )}
                                         {job.surMesure && (
                                           <div>

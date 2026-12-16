@@ -39,6 +39,7 @@ const { formatDureeMs } = require("../utils/duree");
 const { castoName } = require("../utils/jobNames");
 const { nomsJob, prefixeJpg } = require("../utils/nomsJob");
 const { buildCoteClientComment } = require("../utils/coteClient");
+const { mentionExpo, commentaireExpo } = require("../expo/mention");
 const { plaqueTropPetite } = require("../utils/credencePlaque");
 const { extractRefFromFilename, validateRefFormat, REF_FORMAT_HINT } = require("../services/referencesCheckService");
 const { setConcurrency, getConcurrency } = require("../services/queueService");
@@ -251,6 +252,9 @@ async function addJob(req, res) {
     orientation: req.body.orientation,
     printFormat: req.body.printFormat,
     smPanneau: req.body.smPanneau,
+    expo: req.body.expo === true,
+    // Réf de la ligne Gamesys pour un PDF expo sans réf dans son nom (« ARCHE … EXPO gauche MAT.pdf »).
+    expoRef: req.body.expo === true && req.body.expoRef ? String(req.body.expoRef).trim() : "",
   };
   // Les refus n'apparaissaient que dans le navigateur : un dossier bloqué ne laissait aucune trace côté serveur.
   const reject = (status, body) => {
@@ -409,7 +413,7 @@ async function addJob(req, res) {
   }${teinteMasse === true ? format?.split("_").pop()?.replace("/", "") : formatTauro} - ${visuel.replace(
     /\.[^/.]+$/,
     "",
-  )} ${data.ex}_EX`;
+  )}${data.expo ? mentionExpo(visuel) : ""} ${data.ex}_EX`;
 
   state.process.fileName2 = `${data.numCmd2 === 0 ? "" : `${data.numCmd2  } - `}${prefixClient2} ${
     data.ville ? `${data.ville.toUpperCase()  } - ` : ""
@@ -438,7 +442,7 @@ async function addJob(req, res) {
         jobs: state.jobs.jobs,
       })
     : undefined;
-  if (smBase) state.process.fileName = `${smBase} ${data.ex}_EX`;
+  if (smBase) state.process.fileName = `${smBase}${data.expo ? mentionExpo(smBase) : ""} ${data.ex}_EX`;
 
   state.process.jpgName = `${state.paths.jpgPath}/${state.paths.sessionPRINTSA}/${state.process.fileName}`;
   state.process.jpgName2 = `${state.paths.jpgPath}/${state.paths.sessionPRINTSA}/${state.process.fileName2}`;
@@ -464,7 +468,7 @@ async function addJob(req, res) {
     ? smPanneau.deco || smPanneau.nom
     : data.teinteMasse
       ? findRefTeinteMasse?.[0]?.ref
-      : extractRefFromFilename(visuel, client);
+      : extractRefFromFilename(visuel, client) || data.expoRef || null;
   const matchRef2 = visuel2 ? extractRefFromFilename(visuel2, client2) : null;
 
   // Validation du format de la référence extraite (avant toute requête MongoDB)
@@ -612,6 +616,9 @@ async function addJob(req, res) {
       smBase,
       smFormat: smPanneau ? formatReel(smPanneau) : undefined,
       smVernis: smPanneau?.vernis || undefined,
+      expo: data.expo,
+      // Expo standard : nom de sa miniature d'étiquette (Apercus/), rendue depuis le PDF de la créa.
+      expoBase: data.expo && !smPanneau ? state.process.fileName.replace(/ \d+_EX$/, "") : undefined,
     },
   );
   newJob.bandes = data.bandes;
@@ -627,6 +634,8 @@ async function addJob(req, res) {
       item.smPage === newJob.smPage &&
       // Une page « _2ex » donne un panneau par ligne Gamesys : même page, noms différents.
       item.smNom === newJob.smNom &&
+      // Un expo (logo) et un panneau catalogue de même réf ne sont pas le même visuel.
+      !!item.expo === !!newJob.expo &&
       !!item.complementStock === !!newJob.complementStock,
   );
 
@@ -636,7 +645,8 @@ async function addJob(req, res) {
   }
 
   let modelStock = null;
-  if (matchRef) {
+  // Un panneau en stock n'a pas le logo d'un expo : rien à proposer.
+  if (matchRef && !data.expo) {
     const stock = await findStock(matchRef);
     if (stock) {
       const { visuel, finition, format, ref, ex } = stock;
@@ -839,6 +849,13 @@ async function processJob(job, req) {
           // Jamais l'aperçu catalogue : il montrerait le décor pleine largeur, pas le panneau coupé.
           // La plaque est en paysage, haut du panneau à gauche : un quart de tour le remet debout.
           await rendreJpg({ pdf: stagedPdfPath, jpg: outJpgPath, rotate: 90 });
+        } else if (job.expoBase) {
+          // Expo : l'aperçu catalogue n'a pas le logo. Rendu depuis le PDF de la créa, debout comme
+          // les aperçus, puis copié tel quel (avant la mise en page) pour la miniature des étiquettes.
+          await rendreJpg({ pdf: job.visuPath, jpg: outJpgPath });
+          const apercu = cheminApercuSurMesure(dossierJour, job.expoBase);
+          await fs.promises.mkdir(path.dirname(apercu), { recursive: true });
+          await fs.promises.copyFile(outJpgPath, apercu);
         } else if (job.ref) {
           if (isCredences && job.visuPath2) {
             // Rendu depuis le PDF amalgamé plutôt que depuis les aperçus des panneaux : certains
@@ -1084,16 +1101,18 @@ async function processJob(job, req) {
       app_version: `v${state.appVersion}`,
       app_commit: state.app.commit || undefined,
       ip: req.ip.split(":").pop() === "1" || req.hostname === "localhost" ? os.hostname() : req.ip.split(":").pop(),
-      comment: buildCoteClientComment(
-        job.printFormat,
-        isStock
-          ? `Pris en stock le ${new Date().toLocaleString()}`
-          : isComplementStock
-            ? `+${parseInt(job.ex) || 1} panneau(x) mis en stock le ${new Date().toLocaleString()}`
-            : panneauxEnTrop > 0
-              ? `+${panneauxEnTrop} panneau(x) mis en stock le ${new Date().toLocaleString()}`
-              : "",
-        job.smNom ? "Cote PDF" : undefined,
+      comment: (job.expo ? commentaireExpo : (c) => c)(
+        buildCoteClientComment(
+          job.printFormat,
+          isStock
+            ? `Pris en stock le ${new Date().toLocaleString()}`
+            : isComplementStock
+              ? `+${parseInt(job.ex) || 1} panneau(x) mis en stock le ${new Date().toLocaleString()}`
+              : panneauxEnTrop > 0
+                ? `+${panneauxEnTrop} panneau(x) mis en stock le ${new Date().toLocaleString()}`
+                : "",
+          job.smNom ? "Cote PDF" : undefined,
+        ),
       ),
       prodBlanc: !!job.prodBlanc,
       surMesure: !!job.surMesure,

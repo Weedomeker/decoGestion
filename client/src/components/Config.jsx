@@ -178,6 +178,11 @@ function Config() {
           </section>
 
           <section className="config-section">
+            <h4>Expo</h4>
+            {champ("EXPO", "PDF expo créa")}
+          </section>
+
+          <section className="config-section">
             <h4>Visuels par enseigne</h4>
             {champ("LM", "LM")}
             {champ("ECOM", "ECOM")}

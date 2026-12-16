@@ -1,4 +1,5 @@
 const { castoName } = require("./jobNames");
+const { mentionExpo } = require("../expo/mention");
 
 /**
  * Noms decoGestion d'un job (texte imprimé sur la plaque, nom du JPG, nom du PDF de sortie).
@@ -8,11 +9,14 @@ const { castoName } = require("./jobNames");
 function nomsJob(job) {
   const isCredences = /^\d{3}x\d{2}$/i.test(job.format_visu);
 
+  // Expo : « EXPO » dans le nom (plaque, JPG, PDF), pour ne pas le confondre avec le catalogue.
+  const expo = (nom) => (job.expo ? mentionExpo(nom) : "");
+  const visuel = job.visuel.replace(/\.[^/.]+$/, "");
   const fileName = job.smBase
-    ? `${job.smBase} ${job.ex}_EX`
+    ? `${job.smBase}${expo(job.smBase)} ${job.ex}_EX`
     : `${job.cmd} - ${job.client} ${job.ville.toUpperCase()} - ${
         job.teinteMasse ? job.format_visu.split("_").pop() : job.format_Plaque.split("_").pop()
-      } - ${job.visuel.replace(/\.[^/.]+$/, "")} ${job.ex}_EX`;
+      } - ${visuel}${expo(visuel)} ${job.ex}_EX`;
 
   const fileName2 = isCredences
     ? `${job.cmd2 === 0 ? "" : `${job.cmd2} - `}${job.client} ${job.ville.toUpperCase()} - ${

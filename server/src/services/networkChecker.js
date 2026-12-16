@@ -11,6 +11,7 @@ const KEY_TO_PATH = {
   ECOM: () => state.paths.decoECOM,
   PREVIEW: () => state.paths.previewDeco,
   SM: () => state.paths.sourceSM,
+  EXPO: () => state.paths.sourceExpo,
   DECOUPESM: () => state.paths.decoupeSM,
   // Dossier où les PDF sont déposés : le hot folder Tauro en prod, un dossier local en dev.
   TAURO: () => state.paths.saveFolder,
