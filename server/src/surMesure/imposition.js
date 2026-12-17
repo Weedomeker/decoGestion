@@ -2,7 +2,18 @@
 // Ne décide d'aucun emplacement : retourne du texte et des octets à l'appelant.
 // Règles et mesures : voir le cahier des charges, section sur-mesure.
 const QRCode = require("qrcode");
-const { PDFDocument, StandardFonts, cmyk, degrees } = require("pdf-lib");
+const {
+  PDFArray,
+  PDFDict,
+  PDFDocument,
+  PDFName,
+  PDFObjectCopier,
+  PDFPage,
+  PDFRef,
+  StandardFonts,
+  cmyk,
+  degrees,
+} = require("pdf-lib");
 
 const MM = 72 / 25.4;
 const PLAQUES = [
@@ -222,10 +233,43 @@ function positionLibelle(g, largeurTexte) {
 
 const chargerSource = (octets) => PDFDocument.load(octets, { updateMetadata: false });
 
+// Un calque masqué par la créa (170435 : « infos », trait magenta sur le bord) doit le rester. Le PDF imposé
+// est un nouveau document : sans la liste des calques (/OCProperties) recopiée, le RIP affiche tout.
+// La page et la liste passent par le même copieur, qui a gardé la correspondance de chaque objet copié :
+// la liste désigne ainsi les calques du panneau, et seulement ceux que le panneau utilise.
+function recopierCalques(source, doc, copieur) {
+  const calques = source.catalog.lookupMaybe(PDFName.of("OCProperties"), PDFDict);
+  if (!calques) return;
+  const copies = copieur.traversedObjects;
+  if (!(copies instanceof Map)) throw new Error("pdf-lib : correspondance des objets copiés introuvable (calques)");
+  const estCalque = (o) => o instanceof PDFDict && ["OCG", "OCMD"].includes(o.lookupMaybe(PDFName.of("Type"), PDFName)?.decodeText());
+  const filtrer = (o) => {
+    if (o instanceof PDFRef) {
+      const cible = source.context.lookup(o);
+      return estCalque(cible) ? copies.get(o) : cible === undefined ? undefined : filtrer(cible);
+    }
+    if (o instanceof PDFArray) return doc.context.obj(o.asArray().map(filtrer).filter((v) => v !== undefined));
+    if (o instanceof PDFDict) {
+      const d = doc.context.obj({});
+      for (const [cle, v] of o.entries()) {
+        const f = filtrer(v);
+        if (f !== undefined) d.set(cle, f);
+      }
+      return d;
+    }
+    return copieur.copy(o);
+  };
+  const liste = filtrer(calques);
+  if (liste.lookupMaybe(PDFName.of("OCGs"), PDFArray)?.size()) doc.catalog.set(PDFName.of("OCProperties"), liste);
+}
+
 // `libelle` : texte imprimé sur la plaque, à ne pas confondre avec `g.nom`, qui porte le QR et le .cut.
 async function pdfImpose(source, g, libelle = g.nom) {
   const doc = await PDFDocument.create();
-  const [panneau] = await doc.embedPdf(source, [g.page]);
+  const copieur = PDFObjectCopier.for(source.context, doc.context);
+  const noeud = copieur.copy(source.getPage(g.page).node);
+  const [panneau] = await doc.embedPages([PDFPage.of(noeud, doc.context.nextRef(), doc)]);
+  recopierCalques(source, doc, copieur);
   const [pl, ph] = g.plaque;
   const page = doc.addPage([pl * MM, ph * MM]);
   // rotation de 90° : le haut du panneau part à gauche de la plaque

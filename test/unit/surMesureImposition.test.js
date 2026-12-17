@@ -1,5 +1,5 @@
 const { expect } = require("chai");
-const { PDFDocument } = require("pdf-lib");
+const { PDFDocument, PDFName, PDFString, PDFDict, PDFArray, PDFStream } = require("pdf-lib");
 const {
   chargerSource,
   lirePanneau,
@@ -142,6 +142,60 @@ describe("surMesure/imposition", () => {
     const impose = await PDFDocument.load(await pdfImpose(source, plaques[0]));
     const { width, height } = impose.getPage(0).getSize();
     expect([Math.round(width / MM), Math.round(height / MM)]).to.deep.equal([2150, 1010]);
+  });
+
+  // Comme 170435 : calque « infos » masqué (trait magenta) exporté d'Illustrator, liste d'ordre indirecte.
+  async function pdfAvecCalqueMasque() {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([1010 * MM, 2110 * MM]);
+    page.setTrimBox(5 * MM, 5 * MM, 1000 * MM, 2100 * MM);
+    const ctx = doc.context;
+    const visible = ctx.register(ctx.obj({ Type: "OCG", Name: PDFString.of("Calque 1") }));
+    const infos = ctx.register(ctx.obj({ Type: "OCG", Name: PDFString.of("infos") }));
+    const ordre = ctx.register(ctx.obj([visible, infos]));
+    doc.catalog.set(
+      PDFName.of("OCProperties"),
+      ctx.obj({ OCGs: [visible, infos], D: { ON: [visible], OFF: [infos], Order: ordre, RBGroups: [] } }),
+    );
+    const res = page.node.normalizedEntries().Resources;
+    res.set(PDFName.of("Properties"), ctx.obj({ MC0: visible, MC1: infos }));
+    page.node.set(
+      PDFName.of("Contents"),
+      ctx.register(
+        ctx.stream("/OC /MC0 BDC 0 0 10 10 re f EMC /OC /MC1 BDC 0 1 0 0 K 10 w 5 0 m 5 100 l S EMC"),
+      ),
+    );
+    return chargerSource(await doc.save());
+  }
+
+  const nomCalque = (doc, ref) => doc.context.lookup(ref, PDFDict).lookup(PDFName.of("Name"), PDFString).decodeText();
+
+  it("garde masqué un calque désactivé dans le PDF des créa", async () => {
+    const source = await pdfAvecCalqueMasque();
+    const g = lirePanneau(source, "170435 LM RENNES Nord JARDIN SECRET 100x210 DROIT MAT_1ex", 0);
+    const impose = await PDFDocument.load(await pdfImpose(source, g));
+    const ocp = impose.catalog.lookupMaybe(PDFName.of("OCProperties"), PDFDict);
+    expect(ocp, "OCProperties absent du PDF imposé").to.not.equal(undefined);
+    const d = ocp.lookup(PDFName.of("D"), PDFDict);
+    const off = d.lookup(PDFName.of("OFF"), PDFArray).asArray();
+    const on = d.lookup(PDFName.of("ON"), PDFArray).asArray();
+    expect(off.map((r) => nomCalque(impose, r))).to.deep.equal(["infos"]);
+    expect(on.map((r) => nomCalque(impose, r))).to.deep.equal(["Calque 1"]);
+    expect(d.lookup(PDFName.of("Order"), PDFArray).size()).to.equal(2);
+    // Les calques listés sont ceux que le panneau imposé utilise réellement.
+    const xo = impose.getPage(0).node.Resources().lookup(PDFName.of("XObject"), PDFDict);
+    const panneau = xo.lookup(xo.keys()[0], PDFStream);
+    const props = panneau.dict.lookup(PDFName.of("Resources"), PDFDict).lookup(PDFName.of("Properties"), PDFDict);
+    expect(props.get(PDFName.of("MC1"))).to.equal(off[0]);
+    const ocgs = ocp.lookup(PDFName.of("OCGs"), PDFArray).asArray();
+    expect(ocgs).to.have.members([props.get(PDFName.of("MC0")), props.get(PDFName.of("MC1"))]);
+  });
+
+  it("n'ajoute pas de calques à un PDF qui n'en a pas", async () => {
+    const source = await pdfDePages([[1000, 2100]]);
+    const g = lirePanneau(source, "169548 LM LE MANS H210cm MAT", 0);
+    const impose = await PDFDocument.load(await pdfImpose(source, g));
+    expect(impose.catalog.get(PDFName.of("OCProperties"))).to.equal(undefined);
   });
 
   const longueur = () => 400;
