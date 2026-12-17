@@ -4,6 +4,7 @@ const { cmToPoints } = require("./convertUnits");
 const logger = require("./logger/logger");
 const { repairPageContentStreams } = require("./utils/repairPdfContent");
 const { dessinerBandes, NOIR } = require("./utils/bandesEncrage");
+const { embarquerPage } = require("./utils/calquesPdf");
 
 // --- Placement des panneaux ---
 function placeOne(plateW, plateH, w, h) {
@@ -68,14 +69,15 @@ async function modifyPdf({ visuals, plaque, spacing = null, bandes = false }, wr
       // --- Normaliser la page (flatten pour que x,y fonctionnent) ---
       const tmpPdf = await PDFDocument.create();
       const tmpPage = tmpPdf.addPage([realW, realH]);
-      const tmpEmbedded = await tmpPdf.embedPage(vPage);
+      // Pas embedPage : il perd la liste des calques, et un calque masqué par la créa s'imprimerait.
+      const tmpEmbedded = await embarquerPage(tmpPdf, vPdf, vPage);
       tmpPage.drawPage(tmpEmbedded, { x: 0, y: 0 });
       const cleanBytes = await tmpPdf.save();
       const cleanPdf = await PDFDocument.load(cleanBytes);
       const cleanPage = cleanPdf.getPages()[0];
 
       // --- Embed la page nettoyée dans le PDF final ---
-      const embedded = await pdfDoc.embedPage(cleanPage);
+      const embedded = await embarquerPage(pdfDoc, cleanPdf, cleanPage);
 
       embeddedPanels.push({ embedded, realW, realH, renderW, renderH, rotate, fileName: v.name });
     }
