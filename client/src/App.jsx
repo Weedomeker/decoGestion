@@ -3,7 +3,7 @@ const REGEX_BLANC = /\+\s*blanc\b/i;
 const VIEWS = ["form", "jobs", "references", "stats", "historique", "sticker"];
 import { Fragment, useEffect, useRef, useState } from "react";
 import { API_BASE } from "./utils/api";
-import { Button, Checkbox, Form, Icon, Input, Label, Popup, Table } from "semantic-ui-react";
+import { Button, Checkbox, Confirm, Form, Icon, Input, Label, Popup, Table } from "semantic-ui-react";
 import Dropdown from "./components/AutoDropdown";
 import CheckFormats from "./CheckFormats";
 import Config from "./components/Config";
@@ -138,6 +138,8 @@ function App() {
   });
   // Visuels en stock trouvés à l'ajout : [{ stock, object }], confirmés en une seule modale
   const [stockHitsModal, setStockHitsModal] = useState([]);
+  // Dossier annulé dans Gamsys à l'ajout : { message, repondre(bool) } tant que l'opérateur n'a pas choisi
+  const [alerteAnnule, setAlerteAnnule] = useState(null);
   const [toasts, setToasts] = useState([]);
   const [stockBadge, setStockBadge] = useState(null);
   const [credenceEditId, setCredenceEditId] = useState(null);
@@ -628,6 +630,37 @@ function App() {
     }
   };
 
+  // Résolu à true (« Ajouter quand même ») ou false (« Ne pas ajouter ») par la modale d'alerte.
+  const demanderAjoutAnnule = (message) =>
+    new Promise((resolve) => {
+      setAlerteAnnule({
+        message,
+        repondre: (choix) => {
+          setAlerteAnnule(null);
+          resolve(choix);
+        },
+      });
+    });
+
+  // POST /add_job ; si le dossier est annulé dans Gamsys (409 DOSSIER_ANNULE), l'opérateur choisit :
+  // renvoi avec confirmAnnule, ou abandon ({ abandonne: true }).
+  const envoyerJob = async (payload) => {
+    const envoyer = async (body) => {
+      const response = await fetch(`${API_BASE}/add_job`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const result = await response.json().catch(() => ({}));
+      return { response, result };
+    };
+    const premier = await envoyer(payload);
+    if (premier.response.status !== 409 || premier.result.code !== "DOSSIER_ANNULE") return premier;
+    const confirme = await demanderAjoutAnnule(premier.result.error);
+    if (!confirme) return { ...premier, abandonne: true };
+    return envoyer({ ...payload, confirmAnnule: true });
+  };
+
   const submitJobs = async () => {
     // Mode dossier : soumettre uniquement les jobs sélectionnés
     if (dossierJobs.length > 0) {
@@ -708,13 +741,11 @@ function App() {
             expoRef: job.expo ? job.expoRef : undefined,
             stock: false,
           };
-          const response = await fetch(`${API_BASE}/add_job`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-          });
-          const result = await response.json().catch(() => ({}));
-          if (!response.ok) {
+          const { response, result, abandonne } = await envoyerJob(payload);
+          if (abandonne) {
+            // Reste dans la liste, non ajouté : signalé comme les refus pour ne pas vider le formulaire
+            errors.push(`N°${job.numCmd || job.id} non ajouté (annulé dans Gamsys)`);
+          } else if (!response.ok) {
             errors.push(result.error || `Erreur ${response.status} (job ${job.numCmd || job.id})`);
           } else {
             succeededIds.push(job.id);
@@ -847,12 +878,11 @@ function App() {
 
     setSubmitProgress({ done: 0, total: 1 });
     try {
-      const response = await fetch(`${API_BASE}/add_job`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      const result = await response.json();
+      const { response, result, abandonne } = await envoyerJob(data);
+      if (abandonne) {
+        showToast(`N°${numCmd} non ajouté (annulé dans Gamsys)`, "warning");
+        return;
+      }
 
       if (!response.ok) {
         throw new Error(result.error || "Une erreur est survenue");
@@ -2465,6 +2495,16 @@ function App() {
         items={stockHitsModal}
         onClose={() => setStockHitsModal([])}
         onValidate={handleValidateStock}
+      />
+
+      <Confirm
+        open={alerteAnnule !== null}
+        header="Commande annulée dans Gamsys"
+        content={`${alerteAnnule?.message || ""} Ajouter quand même (réimpression, SAV…) ?`}
+        cancelButton="Ne pas ajouter"
+        confirmButton="Ajouter quand même"
+        onCancel={() => alerteAnnule?.repondre(false)}
+        onConfirm={() => alerteAnnule?.repondre(true)}
       />
 
       <Toast toasts={toasts} onDismiss={dismissToast} />

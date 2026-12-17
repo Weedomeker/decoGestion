@@ -287,6 +287,7 @@
   <tr><td>Le format choisi diffère de celui du référentiel</td><td>Corriger le format ou le référentiel</td></tr>
   <tr><td>Règle crédence non respectée</td><td>Voir section 6</td></tr>
 </table>
+<div class="note"><b>Commande annulée dans Gamesys</b> : à l'ajout, l'application vérifie dans Gamesys que la commande (ou le sous-dossier, par exemple <code>168251/00</code>) n'est pas annulée, ainsi que celle du 2<sup>e</sup> panneau d'une crédence. Si elle l'est, une fenêtre « Commande annulée dans Gamsys » s'ouvre : <b>Ne pas ajouter</b> laisse la ligne de côté, <b>Ajouter quand même</b> l'ajoute (réimpression, SAV…). Ce n'est pas un refus : le choix reste à l'opérateur. Si Gamesys ne répond pas, l'ajout se fait sans alerte. En saisie manuelle, sans sous-dossier, l'alerte ne s'affiche que si toute la commande est annulée.</div>
 <h3>Étapes 4 et 5 : production</h3>
 <ul>
   <li>L'opérateur lance toute la file ou une sélection, peut changer l'ordre, mettre en pause et annuler ce qui n'a pas démarré. Le nombre de jobs en parallèle se règle de 1 à 8.</li>
@@ -411,7 +412,7 @@
 <p>Le détail d'un dossier lit aussi, sans règle métier : <code>fd_dossier_ext</code>, <code>fd_dossier_version</code>, <code>fd_dossier_remarques</code>, <code>fd_elem_devis_*</code>, <code>fd_docum_devi</code>, <code>fd_elem_doc_ope</code>, <code>fd_fichier_forme</code>, <code>fd_liste_marges</code>, <code>fdescriptif</code>, <code>fi_sol_signature</code>, <code>fi_sol_imposition</code>, <code>fp_agenda_prod</code>, <code>fp_lien_etat_dossier</code>, <code>fp_opera_suivi</code>, <code>fp_pages</code>.</p>
 <ul>
   <li><b>Lien article</b> : <code>endv_orderline_seq_article</code> = <code>st_seq_compt</code> en priorité, puis une recherche de repli. <code>endv_seq</code> et <code>dos_seq</code> ne sont pas liés.</li>
-  <li><b>Annulation</b> : <code>endv_date_annul</code> postérieure ou égale à <code>endv_date_cmde</code>. La date <code>1900-01-01</code> signifie « pas d'annulation ».</li>
+  <li><b>Annulation</b> : <code>endv_statut_dossier</code> = 7, ou <code>endv_date_annul</code> postérieure ou égale à <code>endv_date_cmde</code>. La date <code>1900-01-01</code> signifie « pas d'annulation ». Un sous-dossier est annulé si toutes ses lignes le sont (même règle que decoGestion-API). Contrôlée à l'ajout d'un job (<code>add_job</code>, réponse 409 <code>DOSSIER_ANNULE</code>, levée par <code>confirmAnnule</code>), seulement quand Gamesys est connecté.</li>
   <li><b>Plaque</b> : Gamesys donne des mm (<code>1260 x 2600</code>), l'application stocke des cm (<code>126x260</code>).</li>
   <li><b>Répartition</b> : depuis le 07/10/2026, la synchro Gamesys vers Mongo tourne dans decoGestion-API, sur SRV-APP, toutes les 15 minutes par défaut. decoGestion ne lit Gamesys que pour le pré-remplissage et l'enregistrement d'un job.</li>
   <li><b>Limite</b> : les données Gamesys sont peu exploitables avant 2025 (0 % de réussite en 2023-2024, 90 % en 2026, mesuré le 24/08/2026).</li>

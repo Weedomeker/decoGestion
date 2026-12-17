@@ -22,6 +22,7 @@ const { state } = require("../services/appState");
 const { saveProfilsKits, getPrixVisuel } = require("../services/profilsKitsService");
 const { claimStubOrCreate, compterPanneauSurMesure } = require("../services/decoStubService");
 const dossierService = require("../gamesys/services/dossierService");
+const annulationGamesys = require("../services/annulationGamesysService");
 const { saveFormatsTauroIfNeeded } = require("../services/formatsService");
 const { broadcastWS, broadcastCompletedJob } = require("../services/websocketService");
 const usePdfWorker = require("../utils/pdfWorker");
@@ -292,6 +293,27 @@ async function addJob(req, res) {
   const nbEx = parseInt(data.ex);
   if (!nbEx || nbEx < 1) {
     return reject(400, { error: "Le nombre d'exemplaires doit être un entier positif (≥ 1)." });
+  }
+
+  // Dossier annulé dans Gamesys : alerte (409), l'opérateur peut confirmer et renvoyer avec
+  // `confirmAnnule` (réimpression, SAV…). Gamesys injoignable → pas d'alerte, jamais de blocage.
+  if (req.body.confirmAnnule === true) {
+    logger.warn(`add_job : ajout confirmé sans contrôle d'annulation Gamesys cmd=${data.numCmd} cmd2=${data.numCmd2}`);
+  } else {
+    const annules = await annulationGamesys.dossiersAnnules([
+      { numCmd: data.numCmd, sousDossier: data.sousDossier },
+      { numCmd: data.numCmd2, sousDossier: data.sousDossier2 },
+    ]);
+    if (annules.length > 0) {
+      const liste = annules.map((n) => `N°${n}`).join(", ");
+      return reject(409, {
+        code: "DOSSIER_ANNULE",
+        annules,
+        error: `${annules.length > 1 ? "Les commandes" : "La commande"} ${liste} ${
+          annules.length > 1 ? "sont annulées" : "est annulée"
+        } dans Gamsys.`,
+      });
+    }
   }
 
   // Sur-mesure imposé depuis le PDF des créa : un job par panneau, sans référence catalogue.

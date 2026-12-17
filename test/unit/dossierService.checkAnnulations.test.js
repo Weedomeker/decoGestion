@@ -61,6 +61,32 @@ describe("dossierService.checkAnnulations()", () => {
 
     expect(result).to.deep.equal([]);
   });
+
+  // Même règle que decoGestion-API (gamsys/queries.js ANNULE_SQL) : statut 7 = annulé.
+  it("retient un numéro au statut 7 (annulé) même sans date d'annulation", async () => {
+    const connection = {
+      query: sinon.stub().resolves([
+        { endv_no_commande: "168400/00", endv_date_cmde: "2026-12-01", endv_date_annul: "1900-01-01", endv_statut_dossier: 7 },
+      ]),
+    };
+
+    const result = await checkAnnulations(connection, ["168400/00"]);
+
+    expect(result).to.deep.equal(["168400/00"]);
+  });
+
+  it("ignore un sous-dossier dont une ligne seulement est annulée", async () => {
+    const connection = {
+      query: sinon.stub().resolves([
+        { endv_no_commande: "168401/00", endv_date_cmde: "2026-12-01", endv_date_annul: "2026-12-02" },
+        { endv_no_commande: "168401/00", endv_date_cmde: "2026-12-01", endv_date_annul: "1900-01-01" },
+      ]),
+    };
+
+    const result = await checkAnnulations(connection, ["168401/00"]);
+
+    expect(result).to.deep.equal([]);
+  });
 });
 
 describe("dossierService.checkAnnulationsParCommande()", () => {

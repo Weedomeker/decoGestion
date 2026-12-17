@@ -1201,9 +1201,10 @@ async function listCommandesRecentes({ sinceDate, client } = {}) {
 // endv_date_annul n'est jamais NULL côté Gamesys : une sentinelle '1900-01-01' signifie "pas
 // annulé", une vraie date signifie annulé. Quelques dossiers legacy portent une date d'annulation
 // antérieure à leur date de commande (donnée incohérente, vérifié manuellement) — on les exclut
-// via la comparaison annul >= cmde plutôt que de se fier à endv_statut_dossier (valeurs numériques
-// non documentées côté Gamesys).
+// via la comparaison annul >= cmde. Le statut 7 (annulé) compte aussi, comme dans decoGestion-API
+// (gamsys/queries.js, ANNULE_SQL) : garder les deux règles alignées.
 const SENTINEL_PAS_ANNULE = "1900-01-01";
+const STATUT_DOSSIER_ANNULE = 7;
 
 function toDateOnly(value) {
   if (!value) return null;
@@ -1213,13 +1214,15 @@ function toDateOnly(value) {
 }
 
 function estAnnule(row) {
+  if (Number(row.endv_statut_dossier) === STATUT_DOSSIER_ANNULE) return true;
   const annul = toDateOnly(row.endv_date_annul);
   const cmde = toDateOnly(row.endv_date_cmde);
   return Boolean(annul && annul !== SENTINEL_PAS_ANNULE && cmde && annul >= cmde);
 }
 
 // Interroge fd_entete_devi pour un lot de numéros de commande (format "cmd/sousDossier", ex:
-// "168251/00") et renvoie ceux réellement annulés parmi eux.
+// "168251/00") et renvoie ceux dont toutes les lignes sont annulées (un sous-dossier peut en
+// porter plusieurs ; une seule ligne annulée ne suffit pas, comme dans decoGestion-API).
 async function checkAnnulations(connection, numeroCommandes) {
   const numeros = (numeroCommandes || []).filter(Boolean);
   if (numeros.length === 0) return [];
@@ -1228,13 +1231,18 @@ async function checkAnnulations(connection, numeroCommandes) {
   const rows = await query(
     connection,
     `
-    select endv_no_commande, endv_date_cmde, endv_date_annul
+    select endv_no_commande, endv_date_cmde, endv_date_annul, endv_statut_dossier
     from public.fd_entete_devi
     where endv_no_commande in (${numerosText})
   `
   );
 
-  return rows.filter(estAnnule).map((row) => row.endv_no_commande);
+  const toutAnnuleParNumero = new Map();
+  for (const row of rows) {
+    const numero = row.endv_no_commande;
+    toutAnnuleParNumero.set(numero, (toutAnnuleParNumero.get(numero) ?? true) && estAnnule(row));
+  }
+  return [...toutAnnuleParNumero].filter(([, annule]) => annule).map(([numero]) => numero);
 }
 
 // Variante au niveau commande : renvoie les numCmd (ex: 168051) dont TOUS les sous-dossiers
@@ -1250,7 +1258,7 @@ async function checkAnnulationsParCommande(connection, numCmds) {
   const rows = await query(
     connection,
     `
-    select endv_no_commande, endv_date_cmde, endv_date_annul
+    select endv_no_commande, endv_date_cmde, endv_date_annul, endv_statut_dossier
     from public.fd_entete_devi
     where ${conditions}
   `
