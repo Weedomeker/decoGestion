@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.10.0] - 2026-12-17
+
+### Nouveautés
+- **gamesys** : alerte a l'ajout d'un dossier annule dans Gamsys, ajout possible apres confirmation
+
 ## [2.9.0] - 2026-12-16
 
 ### Nouveautés
