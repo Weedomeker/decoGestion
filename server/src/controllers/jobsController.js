@@ -26,6 +26,7 @@ const annulationGamesys = require("../services/annulationGamesysService");
 const { saveFormatsTauroIfNeeded } = require("../services/formatsService");
 const { broadcastWS, broadcastCompletedJob } = require("../services/websocketService");
 const usePdfWorker = require("../utils/pdfWorker");
+const { fusionnerJob, partagerJob, lignesAEnregistrer } = require("../utils/lignesGamesys");
 const { createStagingDir, removeStagingDir } = require("../utils/hotFolderDelivery");
 const { deposerPdf, copierEnAttente, inscrireSansPdf } = require("../tauro/depotTauro");
 const fileDepot = require("../tauro/fileDepot");
@@ -199,10 +200,10 @@ async function applyStockToJob(objIndex, res) {
     const stockQty = Math.min(availableEx, requestedEx);
     const remainingEx = requestedEx - stockQty;
 
-    const qty = (n) => (job.panneaux ? { panneaux: n, ex: Math.ceil(n / 2) } : { ex: n });
     if (remainingEx > 0) {
-      state.jobs.jobs[objIndex] = { ...job, ...qty(remainingEx), useStock: false };
-      const stockJob = { ...job, _id: Date.now(), ...qty(stockQty), useStock: true };
+      const parts = partagerJob(job, stockQty);
+      state.jobs.jobs[objIndex] = { ...parts.production, useStock: false };
+      const stockJob = { ...parts.stock, _id: Date.now(), useStock: true };
       state.jobs.jobs.push(stockJob);
     } else {
       state.jobs.jobs[objIndex] = { ...job, useStock: true };
@@ -677,16 +678,7 @@ async function addJob(req, res) {
   }
 
   if (jobExist) {
-    // Conserve tous les sous-dossiers fusionnés (clés du journal Tauro)
-    jobExist.sousDossiers = [
-      ...new Set([...(jobExist.sousDossiers || [jobExist.sousDossier]), newJob.sousDossier].filter(Boolean)),
-    ];
-    if (newJob.panneaux) {
-      jobExist.panneaux = (jobExist.panneaux || parseInt(jobExist.ex) * 2) + newJob.panneaux;
-      jobExist.ex = Math.ceil(jobExist.panneaux / 2);
-    } else {
-      jobExist.ex = parseInt(jobExist.ex) + parseInt(newJob.ex);
-    }
+    fusionnerJob(jobExist, newJob);
     broadcastWS({ type: "update", object: jobExist });
     return res.status(200).json({
       message: `Exemplaires fusionnés avec la commande existante (total : ${jobExist.panneaux || jobExist.ex} ex).`,
@@ -1038,7 +1030,7 @@ async function processJob(job, req) {
         : job.visuel2.split(matchName2[0])[0].trim()
       : job.visuel2;
 
-  const saveDeco = async ({ cmd, visuel, formatVisu, ref, temps, explicitPrix, expectSiblingSameCmd = false, sousDossier }) => {
+  const saveDeco = async ({ cmd, visuel, formatVisu, ref, temps, explicitPrix, expectSiblingSameCmd = false, sousDossier, ex }) => {
     const safeRef = ref && String(ref) !== "0" ? ref : null;
     const resolvedFormat = formatVisu?.split("_").pop().replace("/", "");
     let dateLivraisonSouhaitee;
@@ -1116,7 +1108,7 @@ async function processJob(job, req) {
       format: resolvedFormat,
       // Sur-mesure : vernis du panneau, la ref hors catalogue n'en donne pas (sinon finition vide).
       finition: job.smNom ? finitionDuVernis(job.smVernis) : undefined,
-      ex: parseInt(job.panneaux || job.ex),
+      ex,
       temps,
       perte: job.perte ? parseFloat(job.perte) : 0,
       status: safeRef ? "A imprimer" : "ref_invalide",
@@ -1178,27 +1170,34 @@ async function processJob(job, req) {
     const isDuplicated = job.visuel === job.visuel2;
     const secondPanelSharesCmd = isCredences && job.cmd2 && job.visuel2 && !isDuplicated && job.cmd2 === job.cmd;
 
-    await saveDeco({
-      cmd: job.cmd || 0,
-      visuel: deco,
-      formatVisu: job.format_visu,
-      ref: job.ref,
-      temps: totalTime,
-      explicitPrix: job.prix,
-      expectSiblingSameCmd: secondPanelSharesCmd,
-      sousDossier: job.sousDossier,
-    });
+    // Une Deco par ligne Gamesys, même imprimées ensemble (cf. utils/lignesGamesys.js).
+    for (const ligne of lignesAEnregistrer(job)) {
+      await saveDeco({
+        cmd: ligne.cmd || 0,
+        visuel: deco,
+        formatVisu: job.format_visu,
+        ref: job.ref,
+        temps: totalTime,
+        explicitPrix: ligne.prix,
+        expectSiblingSameCmd: secondPanelSharesCmd,
+        sousDossier: ligne.sousDossier,
+        ex: ligne.ex,
+      });
+    }
 
     if (isCredences && job.cmd2 && job.visuel2 && !isDuplicated) {
-      await saveDeco({
-        cmd: job.cmd2 || 0,
-        visuel: deco2,
-        formatVisu: job.format2_visu || job.format_visu,
-        ref: job.ref2,
-        explicitPrix: job.prix2,
-        sousDossier: job.sousDossier2,
-        temps: totalTime,
-      });
+      for (const ligne of lignesAEnregistrer(job, 2)) {
+        await saveDeco({
+          cmd: ligne.cmd || 0,
+          visuel: deco2,
+          formatVisu: job.format2_visu || job.format_visu,
+          ref: job.ref2,
+          explicitPrix: ligne.prix,
+          sousDossier: ligne.sousDossier,
+          temps: totalTime,
+          ex: ligne.ex,
+        });
+      }
     }
   } catch (error) {
     log.error("Historique Deco non enregistré :", error);
